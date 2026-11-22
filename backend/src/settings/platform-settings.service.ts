@@ -10,7 +10,7 @@ const NO_SUPPORT_PERMISSIONS: SupportPermissions = { walletAdjust: false, wallet
 
 const MAINTENANCE_CACHE_TTL_MS = 5_000;
 const FEATURES_CACHE_TTL_MS = 15_000;
-export const DEFAULT_FEATURES: PlatformFeatures = { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true };
+export const DEFAULT_FEATURES: PlatformFeatures = { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true, homeCountdown: true, homeActivity: true, teamFinder: true };
 
 @Injectable()
 export class PlatformSettingsService {

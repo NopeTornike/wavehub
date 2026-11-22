@@ -29,6 +29,18 @@ export class PlatformFeaturesDto {
   @IsOptional()
   @IsBoolean()
   rewardsHub?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  homeCountdown?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  homeActivity?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  teamFinder?: boolean;
 }
 
 export class UpdatePlatformSettingsDto {

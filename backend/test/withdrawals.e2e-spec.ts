@@ -118,6 +118,14 @@ describe('withdrawals + wallet balance (e2e)', () => {
     expect(audit.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('pending → completed directly (paid by hand from the list, owner 2026-11-22)', async () => {
+    const req = (await withdraw(seller, 20)).body;
+    const before = await balanceOf(ctx, seller);
+    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(200);
+    expect(await balanceOf(ctx, seller)).toBe(before);
+    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(409);
+  });
+
   it('seller cancel of a pending request returns funds once, and only the owner may cancel', async () => {
     const req = (await withdraw(seller, 30)).body;
     const other = await registerUser(ctx, 'wother');

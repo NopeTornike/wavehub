@@ -98,7 +98,7 @@ export default function TournamentBoard({
   const nothing = tournaments !== null && (tab === 'active' ? active.length : tab === 'completed' ? completed.length : filtered.length) === 0
 
   return (
-    <section className="wt-board">
+    <section className="wt-board" id="wtBoard">
       <header className="wt-board-head">
         <span className="wt-board-mark" aria-hidden="true">
           <TIcon name="trophy" />

@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth'
 import { BannerPlacement } from '@wavehub/shared-types'
 import HomeBanners from '../../components/HomeBanners'
 import TournamentLeaderboard from '../../components/tournaments/TournamentLeaderboard'
+import FeaturedTournament from '../../components/tournaments/FeaturedTournament'
 import { useRewardVisit } from '../../lib/rewards'
 
 // Every tournament, in the docs/design-mockups/02 board layout. Signed-in users get shortcuts to
@@ -36,6 +37,8 @@ export default function Tournaments() {
           {error}
         </p>
       )}
+      {/* Owner 2026-11-22 (image 15): the featured tournament above the board. */}
+      <FeaturedTournament tournaments={items} />
       <TournamentBoard
         title="ტურნირები"
         subtitle="ნახე ყველა აქტიური და დასრულებული ტურნირი."

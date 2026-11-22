@@ -582,6 +582,11 @@ export class TournamentsService {
     return this.toPublicTeam(team, true);
   }
 
+  // Team Finder registration (owner 2026-11-22): the finder team's already-stored logo URL.
+  async adoptTeamLogo(teamId: string, logoUrl: string): Promise<void> {
+    await this.teams.update(teamId, { logoUrl });
+  }
+
   async withdraw(tournamentId: string, userId: string): Promise<{ ok: true }> {
     const tournament = await this.getOrThrow(tournamentId);
     if (!REGISTRATION_EDITABLE.includes(tournament.status)) {

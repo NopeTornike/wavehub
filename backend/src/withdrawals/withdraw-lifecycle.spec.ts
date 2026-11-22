@@ -4,6 +4,7 @@ import { assertValidTransition, InvalidWithdrawTransitionError } from './withdra
 describe('assertValidTransition (withdrawals)', () => {
   const valid: Array<[WithdrawStatus, WithdrawStatus]> = [
     [WithdrawStatus.Pending, WithdrawStatus.Processing],
+    [WithdrawStatus.Pending, WithdrawStatus.Completed], // paid by hand straight from the list (owner 2026-11-22)
     [WithdrawStatus.Pending, WithdrawStatus.Rejected],
     [WithdrawStatus.Pending, WithdrawStatus.Cancelled],
     [WithdrawStatus.Processing, WithdrawStatus.Completed],
@@ -15,7 +16,6 @@ describe('assertValidTransition (withdrawals)', () => {
   });
 
   const invalid: Array<[WithdrawStatus, WithdrawStatus]> = [
-    [WithdrawStatus.Pending, WithdrawStatus.Completed], // must go through Processing
     [WithdrawStatus.Processing, WithdrawStatus.Cancelled], // cancel only while still Pending
     [WithdrawStatus.Completed, WithdrawStatus.Rejected], // terminal
     [WithdrawStatus.Rejected, WithdrawStatus.Pending], // terminal

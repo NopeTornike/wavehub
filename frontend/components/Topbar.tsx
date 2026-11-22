@@ -7,6 +7,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useAuthModal } from '../lib/auth-modal'
 import { useCart } from '../lib/cart'
+import { useFeatures } from '../lib/features'
 import { useShell } from '../lib/shell'
 import LanguageSwitcher from './LanguageSwitcher'
 import NotificationCenter from './NotificationCenter'
@@ -94,6 +95,7 @@ export default function Topbar({
   const [profileOpen, setProfileOpen] = useState(false)
   // "My Tournaments" opens two shortcuts in place (owner 2026-11-19): My Team / Tournament Dashboard.
   const [tournamentsOpen, setTournamentsOpen] = useState(false)
+  const features = useFeatures()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [search, setSearch] = useState('')
   // Phones (home page): the search box is a 40px icon; tapping it opens a full-width search field.
@@ -439,6 +441,13 @@ export default function Topbar({
                         <span>Tournament Dashboard</span>
                         <i aria-hidden="true">›</i>
                       </Link>
+                      {features?.teamFinder && (
+                        <Link href="/team-finder" onClick={closeMenu}>
+                          <MenuIcon paths={ICONS.team} circle={[9, 8, 3.2]} />
+                          <span>Team Finder</span>
+                          <i aria-hidden="true">›</i>
+                        </Link>
+                      )}
                     </div>
                   </>
                 ) : (

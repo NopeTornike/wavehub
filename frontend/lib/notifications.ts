@@ -57,7 +57,11 @@ export function notificationIcon(type: NotificationType): string {
     case NotificationType.RewardWeeklyPrize:
       return icon('trophy')
     case NotificationType.TournamentTeamVerified:
+    case NotificationType.TeamFinderAccepted:
       return icon('check-circle-green')
+    case NotificationType.TeamFinderInvite:
+    case NotificationType.TeamFinderRequest:
+      return icon('trophy')
     case NotificationType.TournamentTeamRejected:
     case NotificationType.TournamentMatchLost:
       return icon('warning')

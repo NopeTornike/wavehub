@@ -1,5 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import type { GameListingCount, OnlineStats, SellerLeaderboard, SellerLeaderboardPeriod, SellerLeaderboardSort, SellerRanks, WaveRank } from '@wavehub/shared-types';
+import type { GameListingCount, OnlineStats, PlatformActivity, SellerLeaderboard, SellerLeaderboardPeriod, SellerLeaderboardSort, SellerRanks, WaveRank } from '@wavehub/shared-types';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUserId } from '../auth/current-user.decorator';
 import { CommunityService } from './community.service';
@@ -14,6 +14,12 @@ export class CommunityController {
   @Get('stats/online')
   online(): Promise<OnlineStats> {
     return this.community.onlineStats();
+  }
+
+  // Home "Platform Activity" (owner 2026-11-22) — counts only.
+  @Get('stats/activity')
+  activity(): Promise<PlatformActivity> {
+    return this.community.platformActivity();
   }
 
   @Get('stats/games')

@@ -373,3 +373,6 @@ Migration `1784399000000-TournamentRankingAndPlayerStats`.
   account's current `username` / `avatarUrl` filled in by `withPlayerAccounts`. Team kills stay their
   own field (the admin editor fills it with the sum of the lines).
 e2e: `test/battle-royale.e2e-spec.ts` (player stats, ranking).
+- **2026-11-22 (Team Finder)**: `TournamentsModule` exports `TournamentsService`; Team Finder
+  registers a full 5/5 team through `registerTeam` and then calls `adoptTeamLogo(teamId, url)` to copy
+  its logo onto the tournament team. See `backend/src/team-finder/CLAUDE.md`.

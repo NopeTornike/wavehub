@@ -121,3 +121,8 @@ public shape's surface area the same across all three listing types.
 - **Round 8 (2026-11-19)**: `BrPlayerStat` (`name`, `userId`, `username`, `avatarUrl`, `kills`, `damage`,
   `assists`, `survival` seconds — last three nullable) as `MatchTeamResult.players`;
   `TournamentLeaderboardEntry` gains `fullName`, `nickname`, `country` (ISO alpha-2), `losses`, `draws`.
+- **2026-11-22**: Team Finder types (`TeamFinderRole`, `TEAM_FINDER_ROLES`, `TEAM_FINDER_SIZE`,
+  `TeamFinderProfile`, `TeamFinderPlayer`, `TeamFinderTeam`, `TeamFinderTeamStatus`,
+  `TeamFinderInvite`, `TeamFinderMe`, `TeamFinderSuggestion`, `TeamFinderStats`, chat message),
+  `PlatformActivity`, `NotificationType.TeamFinderInvite` / `TeamFinderRequest` / `TeamFinderAccepted`,
+  and `PlatformFeatures.homeCountdown` / `homeActivity` / `teamFinder`.

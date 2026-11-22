@@ -48,7 +48,7 @@ export class PlatformSettings {
 
   // Show/hide switches for public blocks (owner 2026-11-10): tournament leaderboard, marketplace
   // sellers leaderboard, rewards hub. Public read: GET platform/features.
-  @Column({ type: 'jsonb', default: { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true } })
+  @Column({ type: 'jsonb', default: { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true, homeCountdown: true, homeActivity: true, teamFinder: true } })
   features: PlatformFeatures;
 
   @UpdateDateColumn({ type: 'timestamptz' })

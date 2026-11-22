@@ -76,3 +76,9 @@ are recent events. `CommunityService` is exported (coach profiles show the coach
   site blocks) returns `{ visible: false, rows: [] }` without querying. `CommunityModule` imports
   `SettingsModule` for this (the settings service is `@Optional` so unit specs can build it bare).
 - e2e: `test/owner-2026-11-12-seller-leaderboard.e2e-spec.ts`.
+
+## Platform activity (2026-11-22)
+`GET stats/activity` (public) → `PlatformActivity`: `newUsersToday` (accounts created since Tbilisi
+midnight, active or pending), `totalListings` (active listings of active sellers), `solds` (completed
+orders), `totalUsers` (active accounts — the home card's "N Gamers Trust WaveHubX"). Cached 60s per
+process. The home card is hidden while `features.homeActivity` is off.

@@ -62,6 +62,7 @@ runbook is `docs/DEPLOY.md` and the go-live checklist is `docs/LAUNCH_CHECKLIST.
 | `backend/src/tournaments/` | Tournaments with team registration (staff-verified), prize breakdown, staff-recorded matches + player stats — no automated matchmaking/prize payout | `backend/src/tournaments/CLAUDE.md` |
 | `backend/src/rewards/` | User Hub: staff-written daily tasks / achievements with XP (checked from real activity), 7-day streak, weekly top 10, top-3 prize boxes | `backend/src/rewards/CLAUDE.md` |
 | `backend/src/subscriptions/` | BOG-billed Buyer / Seller-Coach membership plans, jsonb perks (fee discount, featured, priority support, badge), hourly recharge sweep | `backend/src/subscriptions/CLAUDE.md` |
+| `backend/src/team-finder/` | CS2 Team Finder: FACEIT-checked player profiles, 1 AWP / 1 IGL / 3 RIFLE teams via auto search, invites and requests, team chat, captain tournament registration | `backend/src/team-finder/CLAUDE.md` |
 | `backend/src/badges/` | The owner's 13 profile badges — stored grants (auto triggers, staff by role, coach for own student), audited | `backend/src/badges/CLAUDE.md` |
 | `backend/src/profiles/` | Follows + the computed public-profile facts (role, deals, review breakdown, earned badges) | `backend/src/profiles/CLAUDE.md` |
 | `backend/src/analytics/` | Super-Admin-only statistics: sales, games, types, top listings/sellers, subscriptions, coaching, money flow | `backend/src/analytics/CLAUDE.md` |

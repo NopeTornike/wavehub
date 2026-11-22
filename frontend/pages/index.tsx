@@ -18,6 +18,8 @@ import { kaDayMonth } from '../lib/dates'
 import { tournamentPrimaryHref } from '../lib/tournaments'
 import MatchCountdownCard from '../components/tournaments/MatchCountdownCard'
 import RewardsCenterCard from '../components/rewards/RewardsCenterCard'
+import { EscrowCard, HomeLeaderboards, HomeServiceCards, JoinTournamentStrip, PlatformActivityCard, TournamentCountdown } from '../components/home/HomeBlocks'
+import { useFeatures } from '../lib/features'
 import { BannerPlacement } from '@wavehub/shared-types'
 
 // The static prototype's home page (index.html + its inline scripts), section for section and in
@@ -86,20 +88,6 @@ const FAQS = [
   { q: 'შემიძლია თანხის დაბრუნების მოთხოვნა?', s: 'დიახ, პირობების შეუსრულებლობის შემთხვევაში შეგიძლიათ თანხის დაბრუნება მოითხოვოთ.', a: 'თუ შეკვეთა შეთანხმებულ პირობებს არ აკმაყოფილებს, შეკვეთის დეტალებით დაუკავშირდით მხარდაჭერას. საქმე განიხილება პლატფორმის თანხის დაბრუნების წესების შესაბამისად.' },
 ]
 
-// docs/design-mockups/18 "Explore our services" row (desktop).
-const EXPLORE_SERVICES: Array<{ label: string; href: string | null; icon: React.ReactNode }> = [
-  { label: 'ქოუჩინგი', href: '/coaching', icon: <path d="M9 20v-5a7 7 0 0 1 14 0v5M9 17H6v7h4v-7H9Zm14 0h3v7h-4v-7h1ZM22 25c0 2-2 3-5 3" /> },
-  { label: 'ნივთების მარკეტი', href: '/marketplace?type=skin', icon: <path d="m16 4 11 6v12l-11 6-11-6V10l11-6Zm0 0v24M5 10l11 6 11-6" /> },
-  { label: 'ანგარიშების მარკეტი', href: '/marketplace?type=account', icon: <><circle cx="16" cy="11" r="5" /><path d="M6 27a10 10 0 0 1 20 0" /></> },
-  { label: 'CS2 სკინები', href: '/marketplace?type=skin&game=cs2', icon: <path d="M4 18h9l2-4h11l2 3-8 1-2 4h-5l-1 3H6l1-4H4v-3Zm11-4 1-4h5" /> },
-  { label: 'ტურნირები', href: '/tournaments', icon: <><path d="M10 5h12v6a6 6 0 0 1-12 0V5Zm0 3H5v2a5 5 0 0 0 5 5m12-7h5v2a5 5 0 0 1-5 5M16 17v5m-6 5h12m-9-5h6" /></> },
-  { label: 'Steam თამაშები', href: '/steam-keys', icon: null },
-  // Owner 2026-10-15: the services page (Sidebar → Services) takes the "soon" tile's place; "soon"
-  // moves to the end.
-  { label: 'ინდივიდუალური სერვისები', href: '/services', icon: <><path d="M6 9h20v16H6z" /><path d="M12 9V6h8v3M6 15h20" /><path d="m16 18 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4L16 18Z" /></> },
-  { label: 'მალე', href: null, icon: <><rect x="8" y="14" width="16" height="12" rx="2" /><path d="M11 14v-3a5 5 0 0 1 10 0v3" /></> },
-]
-
 function listingPrice(listing: PublicListingSummary) {
   return listing.startingPriceWaveCoin ?? listing.priceWaveCoin ?? 0
 }
@@ -160,6 +148,7 @@ export default function Home() {
   const fromPrice = useCoachingFromPrice()
   const { user } = useAuth()
   const { games, waveRank } = useShell()
+  const features = useFeatures()
   const [featured, setFeatured] = useState<PublicListingSummary[] | null>(null)
   const [keys, setKeys] = useState<PublicListingSummary[]>([])
   const [coaches, setCoaches] = useState<PublicCoachSummary[]>([])
@@ -404,11 +393,19 @@ export default function Home() {
                 fallback was removed at the owner's request. */}
             {hero && <HeroBanner banner={hero} rotation={heroRotation} banners={heroBanners} />}
 
+            {/* Phones, where the hero video sits: "Join Tournaments" while registration is open
+                (owner 2026-11-22, image 1). */}
+            <JoinTournamentStrip tournaments={tournaments} />
+
+            {/* Platform Activity under it (owner 2026-11-22, image 2; Admin → Settings can hide it). */}
+            <PlatformActivityCard />
+
             {/* Rewards Center strip → User Hub (owner 2026-11-12, round-6/12). */}
             <RewardsCenterCard />
 
-            {/* The player's next match, from 24h before it (owner 2026-11-10, round-6/11). */}
-            <MatchCountdownCard tournaments={tournaments} />
+            {/* The player's next match, from 24h before it (owner 2026-11-10, round-6/11). Admin →
+                Settings → site blocks can hide it (owner 2026-11-22). */}
+            {features && features.homeCountdown !== false && <MatchCountdownCard tournaments={tournaments} />}
 
             {/* The same services row on phones and desktop (owner 2026-10-15; phones had their own,
                 different list). */}
@@ -428,21 +425,8 @@ export default function Home() {
               <h2 id="homeExploreTitle">
                 <i aria-hidden="true"></i> გაეცანი ჩვენს <b>სერვისებს</b> <i aria-hidden="true"></i>
               </h2>
-              <div className="home-explore-grid">
-                {EXPLORE_SERVICES.map((service) =>
-                  service.href ? (
-                    <Link key={service.label} href={service.href}>
-                      {service.icon ? <svg viewBox="0 0 32 32" aria-hidden="true">{service.icon}</svg> : <img src="/assets/steam-logo.png" alt="" aria-hidden="true" />}
-                      <span>{service.label}</span>
-                    </Link>
-                  ) : (
-                    <span key={service.label} className="soon" aria-disabled="true">
-                      <svg viewBox="0 0 32 32" aria-hidden="true">{service.icon}</svg>
-                      <span>{service.label}</span>
-                    </span>
-                  ),
-                )}
-              </div>
+              {/* Picture cards (owner 2026-11-22, image 3) instead of the 8 icon tiles. */}
+              <HomeServiceCards />
             </section>
 
             <div className="home-marketplace-heading">
@@ -495,8 +479,9 @@ export default function Home() {
           </section>
         </div>
 
-        <aside className="home-right-rail" aria-label="Featured marketplace items" hidden={!featured || featured.length === 0}>
-          <section className="home-featured-items" aria-labelledby="homeFeaturedTitle">
+        <aside className="home-right-rail" aria-label="Featured marketplace items">
+          <EscrowCard />
+          <section className="home-featured-items" aria-labelledby="homeFeaturedTitle" hidden={!featured || featured.length === 0}>
             <header className="home-featured-heading">
               <span className="home-featured-spark" aria-hidden="true">
                 <svg viewBox="0 0 32 32" fill="none"><path d="M16 2.5 18.9 13l10.6 3-10.6 3L16 29.5 13.1 19 2.5 16l10.6-3L16 2.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m24.5 4 .9 3.1 3.1.9-3.1.9-.9 3.1-.9-3.1-3.1-.9 3.1-.9.9-3.1Z" fill="currentColor" /></svg>
@@ -513,6 +498,7 @@ export default function Home() {
               ყველა ნივთის ნახვა <span aria-hidden="true">›</span>
             </Link>
           </section>
+          <HomeLeaderboards />
         </aside>
       </div>
 
@@ -742,6 +728,7 @@ export default function Home() {
                       <dd>{kaDayMonth(tournament.startDate)}</dd>
                     </div>
                   </dl>
+                  <TournamentCountdown tournament={tournament} />
                   <Link className="competition-button tour-register" href={tournamentPrimaryHref(tournament)}>
                     დარეგისტრირდი <b aria-hidden="true">→</b>
                   </Link>

@@ -4,6 +4,7 @@ import { WAVE_RANK_TIERS } from '@wavehub/shared-types';
 import type {
   GameListingCount,
   OnlineStats,
+  PlatformActivity,
   SellerLeaderboard,
   SellerLeaderboardPeriod,
   SellerLeaderboardRow,
@@ -226,6 +227,30 @@ export class CommunityService {
     const value: Record<string, string> = {};
     for (const row of rows) value[row.username] = computeWaveRank(row).name;
     this.sellerTierCache = { at: Date.now(), value };
+    return value;
+  }
+
+  // Home "Platform Activity" (owner 2026-11-22): real counts, cached 60s per process.
+  private activityCache?: { value: PlatformActivity; expiresAt: number };
+  async platformActivity(): Promise<PlatformActivity> {
+    const now = Date.now();
+    if (this.activityCache && this.activityCache.expiresAt > now) return this.activityCache.value;
+    const [row] = await this.db.query(
+      `SELECT
+         (SELECT count(*)::int FROM "users" WHERE "createdAt" >= (date_trunc('day', now() AT TIME ZONE 'Asia/Tbilisi') AT TIME ZONE 'Asia/Tbilisi')
+            AND "status" IN ('active', 'pending_verification')) AS "newUsersToday",
+         (SELECT count(*)::int FROM "listings" l WHERE l."status" = 'active'
+            AND EXISTS (SELECT 1 FROM "users" su WHERE su."id" = l."sellerId" AND su."status" = 'active')) AS "totalListings",
+         (SELECT count(*)::int FROM "orders" WHERE "status" = 'completed') AS "solds",
+         (SELECT count(*)::int FROM "users" WHERE "status" = 'active') AS "totalUsers"`,
+    );
+    const value: PlatformActivity = {
+      newUsersToday: row?.newUsersToday ?? 0,
+      totalListings: row?.totalListings ?? 0,
+      solds: row?.solds ?? 0,
+      totalUsers: row?.totalUsers ?? 0,
+    };
+    this.activityCache = { value, expiresAt: now + 60_000 };
     return value;
   }
 

@@ -7,7 +7,7 @@ import Layout from '../../components/Layout'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useShell } from '../../lib/shell'
-import { formatDay, TIcon, TOURNAMENT_BADGE, tournamentCover, tournamentFormat } from '../../lib/tournaments'
+import { formatDay, matchWinner, TIcon, TOURNAMENT_BADGE, tournamentCover, tournamentFormat } from '../../lib/tournaments'
 import { PHOTO_SOURCE_MAX_BYTES } from '../../lib/image-resize'
 
 // docs/design-mockups 01 (Prize Pool), 03 (General), 11 (Teams), 13 (Rules): hero with the WAVEHUBX
@@ -302,7 +302,7 @@ function RegistrationModal({
 
 // A team on phones (round 4, 14.jpg): number, logo, name, captain + coach, member photos, then
 // status / roster / matches boxes. Wider screens keep the table row.
-function TeamCard({ team, index, squad, teamSize, matchCount, href }: { team: PublicTournamentTeam; index: number; squad: boolean; teamSize: number; matchCount: number; href: string }) {
+function TeamCard({ team, index, squad, teamSize, matchCount, href, record }: { team: PublicTournamentTeam; index: number; squad: boolean; teamSize: number; matchCount: number; href: string; record: { w: number; l: number } | null }) {
   const photo = team.logoUrl ?? (squad ? null : team.players[0]?.avatarUrl ?? null)
   const verified = team.status === TournamentTeamStatus.Verified
   return (
@@ -353,9 +353,17 @@ function TeamCard({ team, index, squad, teamSize, matchCount, href }: { team: Pu
         <p>
           <TIcon name="users" />
           <span>
-            <small>შემადგენლობა</small>
-            <strong>
-              {team.members.length} / {teamSize}
+            <small>{record ? 'W-L' : 'შემადგენლობა'}</small>
+            <strong className={record ? 'team-wl' : undefined}>
+              {record ? (
+                <>
+                  <em>{record.w}</em>-<i>{record.l}</i>
+                </>
+              ) : (
+                <>
+                  {team.members.length} / {teamSize}
+                </>
+              )}
             </strong>
           </span>
         </p>
@@ -495,6 +503,20 @@ export default function TournamentDetail() {
         : Number(b.status === TournamentTeamStatus.Verified) - Number(a.status === TournamentTeamStatus.Verified) || a.createdAt.localeCompare(b.createdAt),
     )
 
+  // Owner 2026-11-22 (image 13): each team's W-L from its completed A-vs-B matches (none for battle royale).
+  const record = (teamId: string): { w: number; l: number } | null => {
+    if (t?.format === 'battle_royale') return null
+    let w = 0
+    let l = 0
+    for (const m of matches) {
+      const side = m.teamA?.id === teamId ? 'a' : m.teamB?.id === teamId ? 'b' : null
+      const win = side ? matchWinner(m) : null
+      if (!side || !win) continue
+      if (win === side) w += 1
+      else l += 1
+    }
+    return { w, l }
+  }
   const matchCount = (teamId: string) => matches.filter((m) => m.teamA?.id === teamId || m.teamB?.id === teamId || m.results.some((r) => r.team.id === teamId)).length
 
   const registerButton: ReactNode = (
@@ -719,7 +741,7 @@ export default function TournamentDetail() {
                         <span>#</span>
                         <span>{squad ? 'გუნდი' : 'მოთამაშე'}</span>
                         <span>მოთამაშეები</span>
-                        <span>შემადგენლობა</span>
+                        <span>{t.format === 'battle_royale' ? 'შემადგენლობა' : 'W-L'}</span>
                         <span>სტატუსი</span>
                         <span>მოქმედება</span>
                       </div>
@@ -752,7 +774,7 @@ export default function TournamentDetail() {
                               {team.members.map((member, i) => {
                                 const player = team.players.find((p) => p.inGameName === member) ?? (i === 0 ? team.players[0] : undefined)
                                 return player?.username ? (
-                                  <Link key={member} href={`/u/${encodeURIComponent(player.username)}`} title={`@${player.username}`}>
+                                  <Link key={member} href={`/u/${encodeURIComponent(player.username)}`} title={`@${player.username}`} className={player.isCaptain ? 'is-captain' : undefined}>
                                     <i className={player.avatarUrl ? 'has-photo' : undefined} style={player.avatarUrl ? ({ '--avatar': `url("${player.avatarUrl}")` } as CSSProperties) : undefined}>
                                       {player.avatarUrl ? '' : member.slice(0, 1).toUpperCase()}
                                     </i>
@@ -767,10 +789,26 @@ export default function TournamentDetail() {
                               })}
                             </div>
                             <div className="team-size">
-                              <strong>
-                                {team.members.length} / {t.teamSize}
-                              </strong>
-                              <small>მოთამაშე</small>
+                              {(() => {
+                                const r = record(team.id)
+                                return r ? (
+                                  <>
+                                    <strong className="team-wl">
+                                      <em>{r.w}</em>-<i>{r.l}</i>
+                                    </strong>
+                                    <small>
+                                      {team.members.length} / {t.teamSize} მოთამაშე
+                                    </small>
+                                  </>
+                                ) : (
+                                  <>
+                                    <strong>
+                                      {team.members.length} / {t.teamSize}
+                                    </strong>
+                                    <small>მოთამაშე</small>
+                                  </>
+                                )
+                              })()}
                             </div>
                             <b className={`team-state ${team.status === TournamentTeamStatus.Verified ? 'verified' : 'pending'}`}>
                               {team.status === TournamentTeamStatus.Verified ? 'Verified' : 'Pending'}
@@ -779,7 +817,7 @@ export default function TournamentDetail() {
                               მატჩები
                             </Link>
                           </article>
-                          <TeamCard team={team} index={index} squad={squad} teamSize={t.teamSize} matchCount={matchCount(team.id)} href={`/tournaments/${t.id}/matches?team=${team.id}`} />
+                          <TeamCard team={team} index={index} squad={squad} teamSize={t.teamSize} matchCount={matchCount(team.id)} record={record(team.id)} href={`/tournaments/${t.id}/matches?team=${team.id}`} />
                           </Fragment>
                         ))}
                       </div>

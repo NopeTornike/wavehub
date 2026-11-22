@@ -60,6 +60,8 @@ import { TranslationsModule } from './translations/translations.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { TrustModule } from './trust/trust.module';
 import { LoginEvent, UserReport, UserStaffNote } from './trust/trust.entities';
+import { TeamFinderInviteEntity, TeamFinderMemberEntity, TeamFinderMessageEntity, TeamFinderProfileEntity, TeamFinderTeamEntity } from './team-finder/team-finder.entities';
+import { TeamFinderModule } from './team-finder/team-finder.module';
 import { CoachingSessionDispute, CoachingSessionDisputeMessage } from './coaching/coaching-session-dispute.entity';
 import { ContentModule } from './content/content.module';
 import { ContentPage } from './content/content-page.entity';
@@ -165,6 +167,11 @@ import { SubscriptionChargeAttempt } from './subscriptions/subscription-charge-a
         SubscriptionPlan,
         UserSubscription,
         SubscriptionChargeAttempt,
+        TeamFinderProfileEntity,
+        TeamFinderTeamEntity,
+        TeamFinderMemberEntity,
+        TeamFinderInviteEntity,
+        TeamFinderMessageEntity,
       ],
       synchronize: process.env.TYPEORM_SYNC === 'true',
     }),
@@ -188,6 +195,7 @@ import { SubscriptionChargeAttempt } from './subscriptions/subscription-charge-a
     TranslationsModule,
     TrustModule,
     TournamentsModule,
+    TeamFinderModule,
     RewardsModule,
     ProfilesModule,
     BadgesModule,

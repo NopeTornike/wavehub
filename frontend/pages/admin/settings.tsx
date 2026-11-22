@@ -21,6 +21,9 @@ export default function AdminSettings() {
   // Public blocks staff can switch off (owner 2026-11-10).
   const [sellerLeaderboard, setSellerLeaderboard] = useState(true)
   const [tournamentLeaderboard, setTournamentLeaderboard] = useState(true)
+  const [homeCountdown, setHomeCountdown] = useState(true)
+  const [homeActivity, setHomeActivity] = useState(true)
+  const [teamFinder, setTeamFinder] = useState(true)
   // What the Support Specialist role may do beyond its defaults (both off by default).
   const [supportPerms, setSupportPerms] = useState<SupportPermissions>({ walletAdjust: false, walletAdjustMax: 100, suspendUsers: false })
 
@@ -41,6 +44,9 @@ export default function AdminSettings() {
         setMaintenanceMode(data.maintenanceMode)
         setSellerLeaderboard(data.features?.sellerLeaderboard !== false)
         setTournamentLeaderboard(data.features?.tournamentLeaderboard !== false)
+        setHomeCountdown(data.features?.homeCountdown !== false)
+        setHomeActivity(data.features?.homeActivity !== false)
+        setTeamFinder(data.features?.teamFinder !== false)
         if (data.supportPermissions) setSupportPerms(data.supportPermissions)
       })
       .catch((err) => {
@@ -78,7 +84,7 @@ export default function AdminSettings() {
         minWithdrawalWaveCoin,
         maintenanceMode,
         supportPermissions: supportPerms,
-        features: { sellerLeaderboard, tournamentLeaderboard },
+        features: { sellerLeaderboard, tournamentLeaderboard, homeCountdown, homeActivity, teamFinder },
       })
       setSettings(updated)
       setSaved(true)
@@ -199,6 +205,18 @@ export default function AdminSettings() {
             <label>
               <input type="checkbox" checked={tournamentLeaderboard} onChange={(event) => setTournamentLeaderboard(event.target.checked)} style={{ marginRight: 8 }} />
               ტურნირების Leaderboard — /tournaments გვერდზე
+            </label>
+            <label>
+              <input type="checkbox" checked={homeCountdown} onChange={(event) => setHomeCountdown(event.target.checked)} style={{ marginRight: 8 }} />
+              მთავარი გვერდის ტურნირის countdown ბარათი (ბანერის ქვეშ)
+            </label>
+            <label>
+              <input type="checkbox" checked={homeActivity} onChange={(event) => setHomeActivity(event.target.checked)} style={{ marginRight: 8 }} />
+              Platform Activity — მთავარ გვერდზე (ახალი მომხმარებლები, განცხადებები, გაყიდვები)
+            </label>
+            <label>
+              <input type="checkbox" checked={teamFinder} onChange={(event) => setTeamFinder(event.target.checked)} style={{ marginRight: 8 }} />
+              CS2 Team Finder — /team-finder გვერდი და მენიუს ბმული
             </label>
           </fieldset>
 

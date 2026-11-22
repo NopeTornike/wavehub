@@ -3,7 +3,7 @@ import type { PlatformFeatures } from '@wavehub/shared-types'
 import { api } from './api'
 
 // The Super-Admin show/hide switches (GET platform/features), fetched once per page load and shared.
-const DEFAULTS: PlatformFeatures = { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true }
+const DEFAULTS: PlatformFeatures = { tournamentLeaderboard: true, sellerLeaderboard: true, rewardsHub: true, homeCountdown: true, homeActivity: true, teamFinder: true }
 let cached: PlatformFeatures | null = null
 let pending: Promise<PlatformFeatures> | null = null
 

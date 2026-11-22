@@ -134,3 +134,6 @@ hides itself when its switch is off.
 - `rewardStreakBonusXp` (int, default 200) is read and written by `backend/src/rewards/` with raw SQL
   (Admin → User Hub rewards), not through this module's DTO. The `rewardsHub` feature switch lives on
   that page too.
+- **2026-11-22**: `features` also has `homeCountdown` (home tournament countdown card),
+  `homeActivity` (home Platform Activity card) and `teamFinder` (Team Finder nav entries + home card;
+  the API stays up). All default `true`; Admin → Settings → "საიტის ბლოკები".

@@ -1,5 +1,14 @@
 import { prepareCoverImage, shrinkPhoto } from './image-resize'
 import type {
+  PlatformActivity,
+  TeamFinderMe,
+  TeamFinderMessage,
+  TeamFinderPlayer,
+  TeamFinderRole,
+  TeamFinderStats,
+  TeamFinderSuggestion,
+  TeamFinderTeam,
+  TeamFinderTeamStatus,
   AdminOrderPage,
   ListingBadge,
   StaffGameScopes,
@@ -286,6 +295,36 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'The original price must be a whole number above the current price': 'ძველი ფასი უნდა იყოს მთელი რიცხვი და აღემატებოდეს მიმდინარე ფასს.',
   'Image not found': 'სურათი ვერ მოიძებნა.',
   'Team not found': 'გუნდი ვერ მოიძებნა.',
+  // CS2 Team Finder (owner 2026-11-22)
+  'A suggested player is no longer available — search again': 'შემოთავაზებული მოთამაშე აღარ არის ხელმისაწვდომი — მოძებნე თავიდან.',
+  'A team is 1 AWP, 1 IGL and 3 riflers': 'გუნდი შედგება 1 AWP, 1 IGL და 3 RIFLE მოთამაშისგან.',
+  'A team with this name already exists': 'ამ სახელით გუნდი უკვე არსებობს.',
+  'Enter your FACEIT profile link (https://www.faceit.com/en/players/NickName)': 'ჩაწერე FACEIT პროფილის ბმული (https://www.faceit.com/en/players/NickName).',
+  'Fill in your Team Finder profile first': 'ჯერ შეავსე Team Finder-ის პროფილი.',
+  'Leave your team before changing your role': 'როლის შესაცვლელად ჯერ დატოვე გუნდი.',
+  'No FACEIT player with this nickname — check your FACEIT link': 'FACEIT-ზე ასეთი მოთამაშე ვერ მოიძებნა — შეამოწმე ბმული.',
+  'No file uploaded': 'ფაილი არ აირჩიე.',
+  'Not your invitation': 'ეს მოწვევა შენი არ არის.',
+  'Only JPG, PNG or WEBP images are allowed': 'დაშვებულია მხოლოდ JPG, PNG ან WEBP.',
+  'Only a full team (5/5) can register': 'რეგისტრაცია შეუძლია მხოლოდ სრულ (5/5) გუნდს.',
+  'Only the team captain can do this': 'ამას მხოლოდ გუნდის კაპიტანი აკეთებს.',
+  'The logo is larger than 2MB': 'ლოგო 2MB-ზე დიდია.',
+  'The lowest level is higher than the highest': 'მინიმალური Level მაქსიმალურზე მაღალია.',
+  'The team is full (5/5)': 'გუნდი სრულია (5/5).',
+  'This Steam ID is already used by another WaveHub account': 'ეს Steam ID უკვე გამოყენებულია სხვა WaveHub ანგარიშზე.',
+  'This Steam ID64 is not the Steam account linked to that FACEIT profile': 'ეს Steam ID64 არ ემთხვევა FACEIT პროფილზე მიბმულ Steam ანგარიშს.',
+  'This account is not active': 'ეს ანგარიში აქტიური არ არის.',
+  'This invitation is no longer open': 'ეს მოწვევა აღარ არის აქტიური.',
+  'This player has no Team Finder profile': 'ამ მოთამაშეს Team Finder-ის პროფილი არ აქვს.',
+  'This player is already on a team': 'ეს მოთამაშე უკვე გუნდშია.',
+  'This player is not on your team': 'ეს მოთამაშე შენს გუნდში არ არის.',
+  'This team is not looking for players': 'ეს გუნდი მოთამაშეებს არ ეძებს.',
+  'Use "leave team" to leave': 'გასასვლელად გამოიყენე „გუნდის დატოვება“.',
+  'You already asked to join this team': 'ამ გუნდში მოთხოვნა უკვე გაგზავნილია.',
+  'You are already on a team': 'შენ უკვე გუნდში ხარ.',
+  'You are already on a team — leave it first': 'შენ უკვე გუნდში ხარ — ჯერ დატოვე.',
+  'You are already on this team': 'შენ უკვე ამ გუნდში ხარ.',
+  'You are not on a team': 'შენ გუნდში არ ხარ.',
   'Conversation not found': 'საუბარი ვერ მოიძებნა.',
   'Plan not found': 'გეგმა ვერ მოიძებნა.',
   'Page not found': 'გვერდი ვერ მოიძებნა.',
@@ -297,6 +336,8 @@ function translateKnown(message: string): string {
   if (exact) return exact
   const minWithdrawal = /^Minimum withdrawal is (\d+(?:\.\d+)?) WaveCoin/.exec(message)
   if (minWithdrawal) return `გატანის მინიმალური თანხაა ${minWithdrawal[1]} GEL.`
+  const slot = /^The team has no free (AWP|IGL|RIFLE) slot$/.exec(message)
+  if (slot) return `გუნდში თავისუფალი ${slot[1]} ადგილი არ არის.`
   return message
 }
 
@@ -1458,4 +1499,46 @@ export const api = {
 
   adminRevokeSubscription: (id: string, reason: string) =>
     request<{ id: string; status: string }>(`/admin/subscriptions/${id}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+  // --- CS2 Team Finder --- (backend/src/team-finder/team-finder.controller.ts)
+  getPlatformActivity: () => request<PlatformActivity>('/stats/activity'),
+  teamFinderStats: () => request<TeamFinderStats>('/team-finder/stats'),
+  teamFinderMe: () => request<TeamFinderMe>('/team-finder/me'),
+  teamFinderSaveProfile: (payload: { role: TeamFinderRole; hours: number; faceitUrl: string; faceitLevel: number; steamId64: string; discord: string }) =>
+    request<TeamFinderMe>('/team-finder/profile', { method: 'POST', body: JSON.stringify(payload) }),
+  teamFinderRefresh: () => request<TeamFinderMe>('/team-finder/profile/refresh', { method: 'POST' }),
+  teamFinderPlayers: (filter: { role?: TeamFinderRole; minLevel?: number; q?: string } = {}) => {
+    const q = new URLSearchParams()
+    if (filter.role) q.set('role', filter.role)
+    if (filter.minLevel) q.set('minLevel', String(filter.minLevel))
+    if (filter.q) q.set('q', filter.q)
+    const qs = q.toString()
+    return request<TeamFinderPlayer[]>(`/team-finder/players${qs ? `?${qs}` : ''}`)
+  },
+  teamFinderTeams: (filter: { role?: TeamFinderRole; q?: string } = {}) => {
+    const q = new URLSearchParams()
+    if (filter.role) q.set('role', filter.role)
+    if (filter.q) q.set('q', filter.q)
+    const qs = q.toString()
+    return request<TeamFinderTeam[]>(`/team-finder/teams${qs ? `?${qs}` : ''}`)
+  },
+  teamFinderTeam: (id: string) => request<TeamFinderTeam>(`/team-finder/teams/${id}`),
+  teamFinderMatch: (skip: string[] = []) => request<TeamFinderSuggestion>('/team-finder/match', { method: 'POST', body: JSON.stringify({ skip }) }),
+  teamFinderAcceptSquad: (name: string, userIds: string[]) =>
+    request<TeamFinderMe>('/team-finder/match/squad', { method: 'POST', body: JSON.stringify({ name, userIds }) }),
+  teamFinderCreateTeam: (payload: { name: string; tag?: string; description?: string; levelMin?: number | null; levelMax?: number | null; trainingTime?: string; status?: TeamFinderTeamStatus }) =>
+    request<TeamFinderMe>('/team-finder/team', { method: 'POST', body: JSON.stringify(payload) }),
+  teamFinderUpdateTeam: (payload: { name: string; tag?: string; description?: string; levelMin?: number | null; levelMax?: number | null; trainingTime?: string; status?: TeamFinderTeamStatus }) =>
+    request<TeamFinderMe>('/team-finder/team/update', { method: 'POST', body: JSON.stringify(payload) }),
+  teamFinderLogo: async (file: File) => upload<TeamFinderMe>('/team-finder/team/logo', await shrinkPhoto(file)),
+  teamFinderLeave: () => request<TeamFinderMe>('/team-finder/team/leave', { method: 'POST' }),
+  teamFinderKick: (userId: string) => request<TeamFinderMe>('/team-finder/team/kick', { method: 'POST', body: JSON.stringify({ userId }) }),
+  teamFinderInvite: (userId: string) => request<TeamFinderMe>('/team-finder/team/invite', { method: 'POST', body: JSON.stringify({ userId }) }),
+  teamFinderRequest: (teamId: string) => request<TeamFinderMe>(`/team-finder/teams/${teamId}/request`, { method: 'POST' }),
+  teamFinderRespond: (inviteId: string, action: 'accept' | 'decline' | 'cancel') =>
+    request<TeamFinderMe>(`/team-finder/invites/${inviteId}/${action}`, { method: 'POST' }),
+  teamFinderMessages: () => request<TeamFinderMessage[]>('/team-finder/team/messages'),
+  teamFinderPostMessage: (body: string) => request<TeamFinderMessage[]>('/team-finder/team/messages', { method: 'POST', body: JSON.stringify({ body }) }),
+  teamFinderRegister: (tournamentId: string) =>
+    request<PublicTournamentTeam>('/team-finder/team/register', { method: 'POST', body: JSON.stringify({ tournamentId }) }),
 }

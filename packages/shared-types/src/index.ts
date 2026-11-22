@@ -246,6 +246,10 @@ export enum NotificationType {
   // User Hub rewards (owner 2026-11-10).
   RewardStreak = 'reward_streak',
   RewardWeeklyPrize = 'reward_weekly_prize',
+  // CS2 Team Finder (owner 2026-11-22).
+  TeamFinderInvite = 'team_finder_invite',
+  TeamFinderRequest = 'team_finder_request',
+  TeamFinderAccepted = 'team_finder_accepted',
 }
 
 // Support ticketing (build-plan Phase 11d). Categories match SPECIFICATION.md §5.13.6's example
@@ -1696,6 +1700,10 @@ export interface PlatformFeatures {
   tournamentLeaderboard: boolean;
   sellerLeaderboard: boolean;
   rewardsHub: boolean;
+  // Owner 2026-11-22: home countdown card, home "Platform Activity" numbers, CS2 Team Finder.
+  homeCountdown: boolean;
+  homeActivity: boolean;
+  teamFinder: boolean;
 }
 
 // Hand-entered tournament leaderboard (owner 2026-11-10, mockup round-6/10). Players are WaveHub
@@ -2521,4 +2529,108 @@ export interface AdminRewards {
   enabled: boolean;
   winners: AdminRewardWinner[];
   leaderboard: RewardLeaderRow[];
+}
+
+// GET stats/activity (owner 2026-11-22, home "Platform Activity") — real counts only.
+export interface PlatformActivity {
+  newUsersToday: number; // accounts created since 00:00 Tbilisi time
+  totalListings: number; // live (active) listings
+  solds: number; // completed orders, all time
+  totalUsers: number; // active accounts ("gamers trust WaveHubX")
+}
+
+// ---- CS2 Team Finder (owner 2026-11-22) ----
+export type TeamFinderRole = 'awp' | 'igl' | 'rifle';
+export const TEAM_FINDER_ROLES: TeamFinderRole[] = ['awp', 'igl', 'rifle'];
+// A full team is exactly this: 1 AWP, 1 IGL, 3 riflers.
+export const TEAM_FINDER_SLOTS: Record<TeamFinderRole, number> = { awp: 1, igl: 1, rifle: 3 };
+export const TEAM_FINDER_SIZE = 5;
+export type TeamFinderTeamStatus = 'recruiting' | 'closed';
+
+// One player as other signed-in users see them. `discord` only to their own teammates.
+export interface TeamFinderPlayer {
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  role: TeamFinderRole;
+  hours: number;
+  faceitNickname: string | null;
+  faceitUrl: string | null;
+  // From FACEIT when `faceitVerified`; otherwise the level the player chose (elo stays null).
+  faceitLevel: number | null;
+  faceitElo: number | null;
+  faceitVerified: boolean;
+  teamId: string | null;
+  discord?: string | null;
+}
+
+// The caller's own profile.
+export interface TeamFinderProfile extends TeamFinderPlayer {
+  steamId64: string;
+  discord: string;
+  checkedAt: string | null; // last successful FACEIT check
+  createdAt: string;
+}
+
+export interface TeamFinderMember extends TeamFinderPlayer {
+  isCaptain: boolean;
+  joinedAt: string;
+}
+
+export interface TeamFinderTeam {
+  id: string;
+  name: string;
+  tag: string | null;
+  description: string | null;
+  logoUrl: string | null;
+  captainUsername: string;
+  levelMin: number | null;
+  levelMax: number | null;
+  trainingTime: string | null;
+  status: TeamFinderTeamStatus;
+  members: TeamFinderMember[];
+  openRoles: TeamFinderRole[]; // one entry per free slot, e.g. ['rifle', 'rifle']
+  avgLevel: number | null;
+  avgElo: number | null;
+  totalHours: number;
+  createdAt: string;
+}
+
+export type TeamFinderInviteKind = 'invite' | 'request'; // invite = team → player, request = player → team
+export type TeamFinderInviteStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+export interface TeamFinderInvite {
+  id: string;
+  kind: TeamFinderInviteKind;
+  status: TeamFinderInviteStatus;
+  team: TeamFinderTeam;
+  player: TeamFinderPlayer;
+  createdAt: string;
+}
+
+export interface TeamFinderMe {
+  profile: TeamFinderProfile | null;
+  team: TeamFinderTeam | null;
+  invites: TeamFinderInvite[]; // pending invites to me
+  requests: TeamFinderInvite[]; // pending join requests to my team (captain)
+  sent: TeamFinderInvite[]; // my pending join requests + my team's pending invites
+  faceitAvailable: boolean; // the server can check FACEIT (API key configured)
+}
+
+export interface TeamFinderStats {
+  activePlayers: number; // profiles looking for a team
+  recruitingTeams: number; // recruiting teams with a free slot
+  completeTeams: number; // 5/5 teams
+}
+
+export type TeamFinderSuggestion =
+  | { kind: 'team'; team: TeamFinderTeam }
+  | { kind: 'squad'; players: TeamFinderPlayer[] } // you + four free players, 1 AWP / 1 IGL / 3 RIFLE
+  | { kind: 'none' };
+
+export interface TeamFinderMessage {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+  body: string;
+  createdAt: string;
 }

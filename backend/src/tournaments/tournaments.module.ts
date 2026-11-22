@@ -23,5 +23,6 @@ import { StorageModule } from '../storage/storage.module';
   imports: [TypeOrmModule.forFeature([Tournament, TournamentRegistration, TournamentTeam, TournamentTeamMember, TournamentMatch, TournamentMatchResult, TournamentLeaderboardEntry, Game, User]), AuthModule, SettingsModule, AdminModule, StorageModule, NotificationsModule],
   controllers: [TournamentsController],
   providers: [TournamentsService, TournamentNotifier, TournamentLeaderboardService],
+  exports: [TournamentsService],
 })
 export class TournamentsModule {}

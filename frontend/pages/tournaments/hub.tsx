@@ -200,6 +200,16 @@ export default function TournamentHub() {
               </span>
             </header>
 
+            {tournament && entry && (
+              <HubWelcome
+                name={user?.firstName || user?.username || ''}
+                tournament={tournament}
+                openMatches={mine.filter((m) => m.status !== TournamentMatchStatus.Completed).length}
+                matchesHref={br ? `/tournaments/${tournament.id}/results` : `/tournaments/${tournament.id}/matches${teamId ? `?team=${teamId}` : ''}`}
+                dashboardHref={dashboardHref}
+              />
+            )}
+
             {br ? (
               <>
                 <BrNextMatch match={next} now={now} cover={tournament ? tournamentCover(tournament, slugById) : null} />
@@ -235,7 +245,11 @@ export default function TournamentHub() {
             {/* The game room, always here under the team card (owner 2026-11-19): locked until staff
                 open the room of the next match (owner 2026-10-28). */}
             <GameRoomCard key={next?.id ?? 'none'} matchId={next?.id ?? null} server={!br && /counter|cs2|cs:?go/i.test(tournament?.gameName ?? '')} />
-            {entry && <TeamMembersCard entry={entry} myUsername={user?.username} onTeamChange={load} />}
+            {entry && (
+              <div id="myTeam">
+                <TeamMembersCard entry={entry} myUsername={user?.username} onTeamChange={load} />
+              </div>
+            )}
           </>
         )}
 
@@ -355,6 +369,83 @@ function VersusNext({ entry, next, teamId }: { entry: MyTournamentEntry | null; 
       ) : (
         <p className="rules-pending">დაგეგმილი მატჩი ჯერ არ არის — განრიგს ტურნირის ადმინისტრაცია გამოაქვეყნებს.</p>
       )}
+    </section>
+  )
+}
+
+// Owner 2026-11-22 (image 14): welcome line, registered teams n/max with a bar, entry fee, and
+// three shortcuts — my team, matches & results (badge = my unfinished matches), the dashboard.
+function HubWelcome({
+  name,
+  tournament,
+  openMatches,
+  matchesHref,
+  dashboardHref,
+}: {
+  name: string
+  tournament: MyTournamentEntry['tournament']
+  openMatches: number
+  matchesHref: string
+  dashboardHref: string
+}) {
+  const team = tournament.teamSize > 1
+  const count = team ? tournament.teamCount : tournament.registeredCount
+  const max = team ? tournament.maxTeams : tournament.maxPlayers
+  const pct = max > 0 ? Math.min(100, Math.round((count / max) * 100)) : 0
+  const fee = tournament.details?.entryFee
+  return (
+    <section className="hw-card" aria-label="ტურნირის პანელი">
+      <div className="hw-top">
+        <div className="hw-hello">
+          <h2>
+            კეთილი დაბრუნება, <b>{name}</b>!
+          </h2>
+          <p>ეს არის თქვენი ტურნირული პანელი</p>
+        </div>
+        <div className="hw-progress">
+          <span>
+            <small>{team ? 'რეგისტრირებული გუნდები' : 'რეგისტრირებული მოთამაშეები'}</small>
+            <b>
+              {count}/{max}
+            </b>
+          </span>
+          <i aria-hidden="true">
+            <em style={{ width: `${pct}%` }} />
+          </i>
+          <small>{pct}%</small>
+        </div>
+        <div className="hw-fee">
+          <small>შესვლის საფასური</small>
+          <b>{fee ? `${fee}${team ? ' / Team' : ''}` : 'უფასო'}</b>
+        </div>
+      </div>
+      <div className="hw-links">
+        <a href="#myTeam">
+          <TIcon name="users" />
+          <span>
+            <strong>ჩემი გუნდის მართვა</strong>
+            <small>წევრები, ლოგო, სტატუსი</small>
+          </span>
+          <TIcon name="chevron" />
+        </a>
+        <Link href={matchesHref}>
+          <TIcon name="gamepad" />
+          <span>
+            <strong>მატჩები და შედეგები</strong>
+            <small>განრიგი და ანგარიში</small>
+          </span>
+          {openMatches > 0 && <b className="hw-badge">{openMatches}</b>}
+          <TIcon name="chevron" />
+        </Link>
+        <Link href={dashboardHref}>
+          <TIcon name="bracket" />
+          <span>
+            <strong>Tournament Dashboard</strong>
+            <small>ჯგუფები, ბრეკეტი, ფინალი</small>
+          </span>
+          <TIcon name="chevron" />
+        </Link>
+      </div>
     </section>
   )
 }

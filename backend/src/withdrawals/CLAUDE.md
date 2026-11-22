@@ -101,3 +101,10 @@ integration (manual/admin-marked per the MVP decision).
 `totalToppedUp` (every `topup` ledger row). The wallet page used to sum the first 20 transactions
 for "total purchased" and order prices without the fee for escrow. Cards: available balance,
 "in escrow", withdrawable (`availableToWithdraw`), total deposited.
+
+## 2026-11-22 Pending → Completed directly
+Staff pay a pending request by hand straight from the list, so `withdraw-lifecycle.ts` allows
+`pending → completed` (previously only `processing → completed`; the owner hit
+`Cannot transition withdrawal from "pending" to "completed"`). The money already left the available
+balance when the request was made, so completing changes no balance; a second complete is 409.
+e2e: `test/withdrawals.e2e-spec.ts`.

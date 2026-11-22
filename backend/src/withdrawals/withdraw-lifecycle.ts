@@ -3,7 +3,7 @@ import { WithdrawStatus } from '@wavehub/shared-types';
 // Same pattern as backend/src/orders/order-lifecycle.ts / backend/src/listings/listing-lifecycle.ts
 // — the one place WithdrawRequest status transitions are validated.
 const ALLOWED_TRANSITIONS: Partial<Record<WithdrawStatus, WithdrawStatus[]>> = {
-  [WithdrawStatus.Pending]: [WithdrawStatus.Processing, WithdrawStatus.Rejected, WithdrawStatus.Cancelled],
+  [WithdrawStatus.Pending]: [WithdrawStatus.Processing, WithdrawStatus.Completed, WithdrawStatus.Rejected, WithdrawStatus.Cancelled],
   [WithdrawStatus.Processing]: [WithdrawStatus.Completed, WithdrawStatus.Rejected],
 };
 

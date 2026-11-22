@@ -1598,3 +1598,33 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
   - Admin: Leaderboard has Players / Teams tabs + nickname, country, losses, draws; the battle-royale
     results editor has per-team player lines `name | kills | damage | assists | mm:ss` (`@username`
     links the account; team kills follow the sum).
+
+## 2026-11-22 Owner round 9 (Team Finder, home blocks, tournaments 1:1)
+- **Team Finder** (`pages/team-finder/index.tsx`, `create.tsx`, `components/team-finder/*`,
+  `lib/team-finder.ts`, `tf-` CSS). Backend rules: `backend/src/team-finder/CLAUDE.md`.
+  - Signed out: login CTA + how it works. No profile: `ProfileForm` (role tiles, hours, FACEIT level +
+    link, Steam ID64 with a help toggle, Discord; validation mirrors the DTO).
+  - With a profile: verified bar (FACEIT level / ELO, "unverified" without a FACEIT key), auto search
+    (team suggestion → join request; squad suggestion → creates the team and invites four; "find
+    another"), or the in-team panel: 5 member cards (Discord for teammates), captain settings / kick,
+    team chat (5s poll), CS2 5v5 tournament registration (captain, 5/5), leave, requests and sent
+    invites. Then players / teams lists with filters and invite / request buttons, and a side column
+    (my team, the top-rated CS2 coach with a booking button, quick stats). `me` polls every 20s.
+  - The first pending invite opens `InviteModal`, rendered on `<body>` with a portal (inside
+    `.app-shell` the toasts and bottom bar covered its buttons); `.tf-modal-backdrop svg` repeats the
+    icon stroke rule because it is outside `.tf-page`.
+  - `/team-finder/create` creates a team; `?edit=1` is the captain's settings (name, tag, description,
+    level range, training time, recruiting / closed, logo — uploaded after save).
+  - Nav: Sidebar after Tournaments and the profile menu's My Tournaments group, while
+    `features.teamFinder` is on.
+- **Home** (`components/home/HomeBlocks.tsx`): phone-only "Join Tournaments" strip with a countdown
+  while a tournament is open (`hj-`), Platform Activity card from `GET stats/activity` (`pa-`,
+  `features.homeActivity`), picture service cards (`hs-`; titles shrink with `vw` on phones so
+  "Marketplace" / "Tournaments" never break mid-word), right rail: escrow card (`he-`), featured
+  tournament with a DAYS / HRS / MIN / SEC countdown (`ht-`), leaderboards tabs (`hl-`). The countdown
+  card under the hero shows only while `features.homeCountdown` is on (Admin → Settings).
+- **`/tournaments`**: `components/tournaments/FeaturedTournament.tsx` (`ft-`) — the soonest open
+  (else upcoming, else live) tournament with its own facts only.
+- **`/tournaments/[id]`** teams: W-L from versus matches (`team-wl`), captain crown on the avatar.
+- **`/tournaments/hub`**: `HubWelcome` card (`hw-`): first name, registered n / max, entry fee, links.
+- Left out (rule #6): "Registration Gift" card (no such feature), online dots.
