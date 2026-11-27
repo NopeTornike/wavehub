@@ -547,6 +547,6 @@ OVH's scrubbing centre logged a UDP/OTHER attack on the VPS IP from 22:11 to 23:
 restarted it, and the loop starved the host: SSH and the website stopped responding, and the panel's
 reboot was blocked by an automated backup. Recovered from the OVH KVM console.
 Fixes: HTTP/3 off (`servers { protocols h1 h2 }` + header/body/idle timeouts in `deploy/Caddyfile`),
-no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service. On the host, also
+no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service, and `mem_limit` on every other service (postgres 2g, backend 1.5g, frontend 1g). On the host, also
 drop inbound UDP with ufw (nothing here serves UDP), and optionally enable OVH's Network Firewall for
 the IP with a UDP drop rule so the traffic never reaches the VPS.

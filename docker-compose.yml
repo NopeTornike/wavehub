@@ -45,6 +45,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 2g # every service is capped (2026-11-27): one runaway container can't freeze the VPS
+    memswap_limit: 2g
     init: true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wavehub}
@@ -65,6 +67,8 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
+    mem_limit: 1536m # every service is capped (2026-11-27): one runaway container can't freeze the VPS
+    memswap_limit: 1536m
     init: true
     depends_on:
       postgres:
@@ -142,6 +146,8 @@ services:
         # after changing it.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL (https://your-domain/api) in .env}
     restart: unless-stopped
+    mem_limit: 1g # every service is capped (2026-11-27): one runaway container can't freeze the VPS
+    memswap_limit: 1g
     init: true
     depends_on:
       - backend
