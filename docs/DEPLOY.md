@@ -37,13 +37,12 @@ You need (see the owner-only list in `docs/LAUNCH_CHECKLIST.md`):
 sudo apt update && sudo apt -y upgrade
 sudo apt -y install ufw fail2ban unattended-upgrades git curl
 
-# Firewall: SSH + web only. 443/udp is HTTP/3.
+# Firewall: SSH + web (TCP) only. No 443/udp: HTTP/3 is off since the 2026-11-27 UDP flood.
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-sudo ufw allow 443/udp
 sudo ufw enable
 sudo ufw status verbose
 
@@ -547,6 +546,6 @@ OVH's scrubbing centre logged a UDP/OTHER attack on the VPS IP from 22:11 to 23:
 restarted it, and the loop starved the host: SSH and the website stopped responding, and the panel's
 reboot was blocked by an automated backup. Recovered from the OVH KVM console.
 Fixes: HTTP/3 off (`servers { protocols h1 h2 }` + header/body/idle timeouts in `deploy/Caddyfile`),
-no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service, and `mem_limit` on every other service (postgres 2g, backend 1.5g, frontend 1g). On the host, also
+no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service, and `mem_limit` on every other service (postgres 2g, backend 1.5g, frontend 1g). On the host the ufw `443/udp` allow rule was removed; also
 drop inbound UDP with ufw (nothing here serves UDP), and optionally enable OVH's Network Firewall for
 the IP with a UDP drop rule so the traffic never reaches the VPS.
