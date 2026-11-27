@@ -22,8 +22,12 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-      - "443:443"
-      - "443:443/udp" # HTTP/3
+      - "443:443" # TCP only — no 443/udp: HTTP/3 is off (deploy/Caddyfile, 2026-11-27 UDP flood)
+    # Cap Caddy's memory so a flood can only get Caddy restarted, never starve the VPS (it reached
+    # 6-7 GB and froze SSH + the database on 2026-11-27).
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 512
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN (e.g. wavehub.example.com) in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL (Let's Encrypt expiry notices) in .env}

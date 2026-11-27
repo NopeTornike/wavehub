@@ -18,6 +18,18 @@
 
 {
 	email {$ACME_EMAIL}
+	# 2026-11-27: a UDP flood (OVH scrubbing log 22:11-23:06) hit the HTTP/3 (QUIC) listener on
+	# UDP 443 and Caddy grew to 6-7 GB until the kernel OOM-killed it in a loop, freezing the whole
+	# VPS (SSH included). HTTP/3 is off and UDP isn't published (docker-compose.yml); TCP-only
+	# HTTP/1.1 + HTTP/2 serves every browser. The timeouts drop slow / idle connections.
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 2m
+		}
+	}
 }
 
 {$DOMAIN} {
