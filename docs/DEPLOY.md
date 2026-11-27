@@ -540,3 +540,13 @@ sudo postfix reload
 The lasting fix is sending through a provider with its own IP reputation: set `EMAIL_PROVIDER=resend`
 and `RESEND_API_KEY` (backend/src/email/CLAUDE.md) after verifying the domain in Resend — needs the
 owner's account.
+
+## Incident 2026-11-27: UDP flood → Caddy OOM loop → VPS frozen
+OVH's scrubbing centre logged a UDP/OTHER attack on the VPS IP from 22:11 to 23:06. Caddy's HTTP/3
+(QUIC) listener on UDP 443 took the traffic and grew to 6–7 GB RSS. The kernel OOM-killed it, Docker
+restarted it, and the loop starved the host: SSH and the website stopped responding, and the panel's
+reboot was blocked by an automated backup. Recovered from the OVH KVM console.
+Fixes: HTTP/3 off (`servers { protocols h1 h2 }` + header/body/idle timeouts in `deploy/Caddyfile`),
+no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service. On the host, also
+drop inbound UDP with ufw (nothing here serves UDP), and optionally enable OVH's Network Firewall for
+the IP with a UDP drop rule so the traffic never reaches the VPS.
