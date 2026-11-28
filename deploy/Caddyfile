@@ -29,6 +29,11 @@
 			read_body 60s
 			idle 2m
 		}
+		# Cloudflare (2026-11-28): only when a request really comes from a Cloudflare address does
+		# Caddy take the visitor's IP from CF-Connecting-IP; anyone else's header is ignored. Ranges
+		# from https://www.cloudflare.com/ips (re-check yearly). Harmless without Cloudflare.
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
 	}
 }
 
@@ -51,9 +56,11 @@
 		request_body {
 			max_size 27MB
 		}
-		# Caddy sets X-Forwarded-For to the real client IP (overwriting any client-supplied value),
-		# which the backend's per-IP rate limiting relies on (TRUST_PROXY=1).
+		# X-Forwarded-For = exactly one IP: the real visitor (CF-Connecting-IP behind Cloudflare, else
+		# the connecting address), overwriting anything the client sent. The backend's per-IP rate
+		# limits rely on it (TRUST_PROXY=1 reads the last entry).
 		reverse_proxy backend:4000 {
+			header_up X-Forwarded-For {client_ip}
 			health_uri /health
 			health_interval 30s
 			health_timeout 5s

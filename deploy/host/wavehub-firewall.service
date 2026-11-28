@@ -7,6 +7,8 @@ Requires=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# CF_ONLY=1 in /etc/default/wavehub-firewall locks the web ports to Cloudflare (docs/DEPLOY.md).
+EnvironmentFile=-/etc/default/wavehub-firewall
 ExecStart=/opt/wavehub/deploy/host/web-connlimit.sh
 
 [Install]
