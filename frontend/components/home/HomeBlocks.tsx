@@ -201,8 +201,14 @@ export function HomeLeaderboards() {
   return (
     <section className="hl-card" aria-labelledby="hlTitle">
       <header>
-        <h2 id="hlTitle" data-i18n-keep="">
-          Leaderboards
+        <h2 id="hlTitle">
+          <span className="hl-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+              <path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M9.5 17h5" />
+            </svg>
+          </span>
+          <span data-i18n-keep="">Leaderboards</span>
         </h2>
         <div className="hl-tabs" role="tablist">
           {hasTour && (
@@ -233,7 +239,7 @@ export function HomeLeaderboards() {
                       <b>{i + 1}</b>
                       <Avatar name={e.fullName ?? e.name} src={e.imageUrl} size={28} />
                       <span>{e.kind === 'player' ? (e.fullName ?? e.name) : e.name}</span>
-                      <em>{e.points.toLocaleString('en-US')} PTS</em>
+                      <em>{e.points.toLocaleString('en-US')} <small data-i18n-keep="">PTS</small></em>
                     </li>
                   ))}
                 </ol>

@@ -25996,3 +25996,90 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 @media (max-width: 620px) { .detail-hero-image { min-height: 0; aspect-ratio: 4 / 3; } }
 /* Coach profile language badges: 3:2 / 2:1 flag files were drawn into a 16×16 square (squashed). */
 .coach-profile-badge img { width: 21px; height: 14px; object-fit: cover; border-radius: 2px; }
+
+/* Home leaderboards redesign (2026-11-28, owner: "make beautiful"). The card spans the whole row,
+   so the stacked lists became two very long, mostly empty bars. Now: title with a trophy and a
+   compact segmented switch on the right; Top Players / Top Teams side by side as panels; medal
+   rank badges, a glowing #1 row and the points as a pill. Container queries, so the same card
+   still works if it ever sits in a narrow rail again. */
+.hl-card { container-type: inline-size; gap: 16px; padding: 18px; border-radius: 18px; border-color: rgba(194, 91, 255, .24); background: radial-gradient(120% 140% at 0% 0%, rgba(194, 91, 255, .12), transparent 55%), radial-gradient(90% 120% at 100% 0%, rgba(255, 79, 216, .07), transparent 60%), linear-gradient(170deg, rgba(16, 14, 34, .96), rgba(8, 8, 20, .96)); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+.hl-card header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.hl-card h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; letter-spacing: .01em; }
+.hl-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(140deg, rgba(244, 184, 74, .22), rgba(255, 79, 216, .16)); border: 1px solid rgba(244, 184, 74, .35); }
+.hl-ico svg { width: 19px; height: 19px; fill: none; stroke: #f6c35c; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hl-tabs { display: inline-grid; grid-auto-columns: minmax(118px, auto); padding: 4px; gap: 4px; border-radius: 12px; background: rgba(4, 6, 16, .8); border-color: rgba(255, 255, 255, .08); }
+.hl-tabs button { min-height: 36px; padding: 0 18px; border-radius: 9px; font-size: 13.5px; font-weight: 800; color: #a9b2c9; transition: color .15s, background .15s; }
+.hl-tabs button:not(.active):hover { color: #fff; background: rgba(255, 255, 255, .05); }
+.hl-tabs button.active { box-shadow: 0 6px 18px rgba(255, 79, 216, .28); }
+.hl-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
+.hl-cols > div { padding: 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .06); background: rgba(255, 255, 255, .02); }
+.hl-cols h3 { display: flex; align-items: center; gap: 8px; margin: 2px 4px 10px; color: #c9b8ff; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.hl-cols h3::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff4fd8; box-shadow: 0 0 10px #ff4fd8; }
+.hl-cols ol { gap: 6px; }
+.hl-cols li { grid-template-columns: 28px auto minmax(0, 1fr) auto; gap: 10px; min-height: 48px; padding: 7px 10px 7px 8px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, .05); background: rgba(255, 255, 255, .03); font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s; }
+.hl-cols li:hover { border-color: rgba(194, 91, 255, .3); background: rgba(194, 91, 255, .06); }
+.hl-cols li > b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: rgba(255, 255, 255, .06); font-size: 12.5px; font-weight: 900; }
+.hl-cols li.hl-top1 > b { background: linear-gradient(140deg, #ffd56b, #e59a1f); color: #2a1700; box-shadow: 0 0 14px rgba(244, 184, 74, .45); }
+.hl-cols li.hl-top2 > b { background: linear-gradient(140deg, #f2f5ff, #9aa6c4); color: #161b2c; }
+.hl-cols li.hl-top3 > b { background: linear-gradient(140deg, #ffb27a, #c8642a); color: #2a1100; }
+.hl-cols li.hl-top1 { border-color: rgba(244, 184, 74, .3); background: linear-gradient(90deg, rgba(244, 184, 74, .12), rgba(244, 184, 74, .02) 60%); }
+.hl-cols li .wh-avatar { box-shadow: 0 0 0 2px rgba(255, 79, 216, .35); }
+.hl-cols li em { display: inline-flex; align-items: baseline; gap: 3px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 79, 216, .1); border: 1px solid rgba(255, 79, 216, .22); color: #ff8be6; font-size: 13px; font-weight: 800; }
+.hl-cols li em small { font-size: 10px; letter-spacing: .06em; opacity: .8; }
+.hl-cols li.hl-top1 em { background: rgba(244, 184, 74, .12); border-color: rgba(244, 184, 74, .3); color: #ffd27a; }
+.hl-all { grid-column: 1 / -1; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 79, 216, .3); background: rgba(255, 79, 216, .06); }
+.hl-all:hover { background: rgba(255, 79, 216, .14); }
+.hl-links { padding-top: 16px; gap: 10px; }
+.hl-links a { min-height: 64px; border-radius: 13px; }
+.hl-links a > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 79, 216, .12); font-size: 17px; right: 12px; }
+.hl-links a { padding-right: 46px; }
+@container (max-width: 520px) {
+  .hl-card header { display: grid; }
+  .hl-tabs { display: grid; grid-auto-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .hl-card { padding: 14px; }
+  .hl-cols > div { padding: 8px; }
+  .hl-cols li { font-size: 13px; min-height: 44px; }
+}
+
+/* Home "How it works" polish (2026-11-28, owner: font sizes etc.). The title column was 190px, so
+   "WaveHubX" broke into "WaveHub / X" with the full stop alone on a line, the eyebrow was a cut-off
+   "How does", tab labels were 11-14px and the panel copy 12-13px under a 47px heading. One type
+   scale now: title 34px, tabs 15px, panel heading 30px, lead 15.5px, feature title 16.5px, text
+   13.5px; feature icons sit in tiles. */
+.home-how-section { border-radius: 18px; border-color: rgba(194, 91, 255, .16); }
+.home-how-section .how-page { grid-template-columns: minmax(240px, 23%) minmax(0, 1fr); }
+.home-how-section .how-hero { display: flex; flex-direction: column; justify-content: center; padding: 36px 30px; }
+.home-how-section .how-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: #ff4ba4; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; }
+.home-how-section .how-eyebrow::before { content: ''; width: 22px; height: 2px; border-radius: 2px; background: #ff2c8d; box-shadow: 0 0 8px #ff2c8d; }
+.home-how-section .how-hero h1, .home-dashboard-main .home-how-section .how-hero h1 { max-width: none; font-size: clamp(28px, 2.3vw, 36px); line-height: 1.12; letter-spacing: -.03em; }
+.home-how-section .how-hero h1 em { display: block; white-space: nowrap; }
+.home-how-section .how-hero > p:last-child { max-width: 230px; margin: 16px 0 0; color: #a3abbd; font-size: 14px; line-height: 1.55; }
+.home-how-section .how-stepper { padding-top: 12px; }
+.home-how-section .how-step { min-height: 62px; gap: 12px; padding: 0 clamp(12px, 1.4vw, 22px); }
+.home-how-section .how-step:not(.is-active):hover { color: #e6e9f2; background: rgba(255, 255, 255, .03); }
+.home-how-section .how-step > i { width: 28px; height: 28px; flex-basis: 28px; font-size: 12.5px; font-weight: 800; }
+.home-how-section .how-step strong { font-size: clamp(13px, 1vw, 15px); font-weight: 700; }
+.home-how-section .how-detail-copy { padding: 30px 36px 34px; }
+.home-how-section .how-detail-copy h2 { margin-bottom: 8px; font-size: clamp(24px, 2.1vw, 30px); letter-spacing: -.02em; }
+.home-how-section .how-detail-copy > p { max-width: 640px; color: #c9cedb; font-size: 15.5px; line-height: 1.6; }
+.home-how-section .how-features { margin-top: 28px; gap: clamp(18px, 2.4vw, 40px); }
+.home-how-section .how-feature > span { width: 48px; height: 48px; margin-bottom: 14px; border-radius: 13px; border: 1px solid rgba(255, 69, 158, .3); background: linear-gradient(140deg, rgba(255, 69, 158, .16), rgba(123, 47, 247, .08)); }
+.home-how-section .how-feature svg { width: 25px; height: 25px; }
+.home-how-section .how-feature strong { margin-bottom: 6px; font-size: 16.5px; font-weight: 800; }
+.home-how-section .how-feature small { max-width: 320px; color: #a0a8ba; font-size: 13.5px; line-height: 1.6; }
+@media (max-width: 1250px) {
+  .home-how-section .how-hero { padding: 26px 22px; }
+  .home-how-section .how-hero h1 em { display: inline; }
+  .home-how-section .how-hero > p:last-child { max-width: none; }
+}
+@media (max-width: 620px) {
+  .home-how-section .how-hero h1, .home-dashboard-main .home-how-section .how-hero h1 { font-size: 26px; }
+  .home-how-section .how-detail-copy { padding: 22px 18px 24px; }
+  .home-how-section .how-detail-copy h2 { font-size: 23px; }
+  .home-how-section .how-detail-copy > p { font-size: 14px; }
+  .home-how-section .how-feature > span { width: 44px; height: 44px; margin: 0; }
+  .home-how-section .how-feature strong { font-size: 15px; }
+  .home-how-section .how-feature small { font-size: 13px; }
+}

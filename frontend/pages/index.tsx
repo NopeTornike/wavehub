@@ -781,7 +781,7 @@ export default function Home() {
           <header className="how-hero">
             <p className="how-eyebrow">როგორ მუშაობს</p>
             <h1 id="howTitle">
-              ნახეთ როგორ მუშაობს <em>WaveHubX</em>.
+              <em data-i18n-keep="">WaveHubX</em> 4 ნაბიჯში
             </h1>
             <p>შეეხეთ ეტაპს, რომ მეტი გაიგოთ თითოეულის შესახებ.</p>
           </header>
