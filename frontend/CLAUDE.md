@@ -1688,3 +1688,17 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
   CSS columns of cards (an older `!important` 3-column rule had kept it a narrow strip); info-list
   labels keep ≥96px (they wrapped one letter per line); register bar has a column gap.
 - **Phone services tiles**: subtitles stay on one line so titles in a row line up.
+
+### Polish pass (2026-11-28, owner screenshots)
+- **Home Leaderboards** (`components/home/HomeBlocks.tsx`, `.hl-*`): trophy title + compact switch on the
+  right, Top Players / Top Teams as two side-by-side panels (explicit 2 tracks — `auto-fit` plus the
+  full-width "Full ranking" link left empty tracks), medal rank badges, points as pills. Container
+  queries on `.hl-card` stack everything below 620px of card width.
+- **How it works**: the title is `<em>WaveHubX</em> 4 ნაბიჯში` ("WaveHubX in 4 steps") — the old
+  "ნახეთ როგორ მუშაობს WaveHubX." translated word-order-wrong and left the full stop on its own line.
+  One type scale for tabs / panel / features.
+- **Team Finder stats**: labels are short whole phrases with whole-phrase dictionary entries (the
+  glossary fallback produced mixed "3 ეძებს გუნდს"-style English). Odd last tile spans the row in 2-col.
+- **Footer brand**: logo + tagline are one centred unit; trust points use icon tiles.
+- **Featured tournament** `.ft-stat` / `.ft-facts`: one card language (icon tiles, caps labels).
+  Values like "25 ლარი / ადამიანზე" are staff-entered tournament text, not UI strings.
