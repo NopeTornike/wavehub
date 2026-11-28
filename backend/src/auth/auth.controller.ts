@@ -22,6 +22,8 @@ import { CurrentUserId } from './current-user.decorator';
 import { UsersService } from '../users/users.service';
 import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN } from './password-policy';
 import { validDateOfBirth } from '../compliance/compliance.service';
+import { RequireTurnstile, turnstileSiteKey } from './turnstile';
+import { EDGE_CACHE_LONG, EdgeCache } from '../common/edge-cache';
 
 class RegisterDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
@@ -125,8 +127,16 @@ export class AuthController {
     private readonly usersService: UsersService,
   ) {}
 
+  // Public Turnstile site key (null = the bot check is off). Same answer for everyone.
+  @Get('turnstile')
+  @EdgeCache(EDGE_CACHE_LONG)
+  turnstile() {
+    return { siteKey: turnstileSiteKey() };
+  }
+
   @Post('register')
   @Throttle(AUTH_THROTTLE)
+  @RequireTurnstile('register')
   async register(@Body() body: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     // Before creating anything: a bad / under-13 date of birth is a 400, not an account.
     if (body.dateOfBirth) validDateOfBirth(body.dateOfBirth);
@@ -149,6 +159,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle(AUTH_THROTTLE)
+  @RequireTurnstile('login')
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     try {
       const user = await this.auth.login(body);
@@ -258,6 +269,7 @@ export class AuthController {
   @Post('request-password-reset')
   @HttpCode(HttpStatus.OK)
   @Throttle(AUTH_THROTTLE)
+  @RequireTurnstile('password_reset')
   async requestPasswordReset(@Body() body: RequestPasswordResetDto) {
     await this.auth.requestPasswordReset(body.email);
     // Always ok:true regardless of whether the email matched an account — see AuthService for why.

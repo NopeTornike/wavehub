@@ -233,6 +233,7 @@ export function isEmailNotVerifiedError(err: unknown): boolean {
 // user can realistically hit through normal use, keyed by the exact text the backend sends;
 // anything not listed falls through unchanged rather than being swallowed.
 const KNOWN_MESSAGES: Record<string, string> = {
+  'Security check failed. Please try again.': 'უსაფრთხოების შემოწმება ვერ გაიარა — სცადე თავიდან.',
   'Invalid username or password': 'არასწორი username ან პაროლი.',
   'This listing has been sold': 'ეს განცხადება გაიყიდა.',
   'This listing is not for sale right now': 'ამ პროდუქტის ყიდვა ახლა შეჩერებულია.',
@@ -452,26 +453,37 @@ async function upload<T>(path: string, file: File): Promise<T> {
   }
 }
 
+// The Turnstile bot-check token (lib/turnstile.tsx) travels in a header, not the JSON body.
+const turnstileHeader = (token?: string): Record<string, string> => (token ? { 'X-Turnstile-Token': token } : {})
+
 export const api = {
-  register: (payload: {
-    username: string
-    email: string
-    firstName: string
-    lastName: string
-    password: string
-    dateOfBirth?: string
-    acceptTerms?: boolean
-  }) =>
+  // Public Turnstile site key; null = the bot check is off.
+  turnstileConfig: () => request<{ siteKey: string | null }>('/auth/turnstile'),
+
+  register: (
+    payload: {
+      username: string
+      email: string
+      firstName: string
+      lastName: string
+      password: string
+      dateOfBirth?: string
+      acceptTerms?: boolean
+    },
+    turnstileToken?: string,
+  ) =>
     request<{ ok: true; user: PublicUser }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
+      headers: turnstileHeader(turnstileToken),
     }),
 
   // `username` may also be the account's email; `remember: false` = a browser-session cookie.
-  login: (payload: { username: string; password: string; remember?: boolean }) =>
+  login: (payload: { username: string; password: string; remember?: boolean }, turnstileToken?: string) =>
     request<{ ok: true; user: PublicUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
+      headers: turnstileHeader(turnstileToken),
     }),
 
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),
@@ -485,10 +497,11 @@ export const api = {
       `/auth/check-username?username=${encodeURIComponent(username)}`,
     ),
 
-  requestPasswordReset: (email: string) =>
+  requestPasswordReset: (email: string, turnstileToken?: string) =>
     request<{ ok: true }>('/auth/request-password-reset', {
       method: 'POST',
       body: JSON.stringify({ email }),
+      headers: turnstileHeader(turnstileToken),
     }),
 
   resetPassword: (payload: { token: string; newPassword: string }) =>

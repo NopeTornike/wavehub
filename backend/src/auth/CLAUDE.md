@@ -100,11 +100,11 @@ directly, to keep one place owning "how do I fetch a user."
   an admin can sign in; `/auth/register` etc. are blocked for non-staff.
 
 ## Status
-Real session, guard, `/me`, email verification, password reset, rate limiting, and
+Real session, guard, `/me`, email verification, password reset, rate limiting, Turnstile bot check, and
 suspended/banned enforcement in `AuthGuard` are all implemented and functional end-to-end
 (register → verify → login → me → reset), pending real Postgres/CI verification (no live DB was
 available in the sandbox this was authored in — see the migration files' own notes). Not yet built:
-CAPTCHA/bot protection, OAuth ("Gmail-ით რეგისტრაცია" noted in the frontend copy as a future
+OAuth ("Gmail-ით რეგისტრაცია" noted in the frontend copy as a future
 addition), single-session revocation short of a full suspend/ban.
 
 ## VerifiedEmailGuard (email verification actually gates transacting)
@@ -159,3 +159,25 @@ rejects (401) any token whose `iat` is before it. Set by a password reset (`rese
 გასვლა"), so a stolen session cookie stops working at once. Plain `POST /auth/logout` still only clears
 this browser's cookie. E2E: `admin-auth` "password reset signs out every existing session" and
 "log out on all devices".
+
+## Turnstile bot check (2026-11-28)
+`turnstile.ts`: `@RequireTurnstile(action)` (= `TurnstileGuard`) on `POST /auth/register` (`register`),
+`/auth/login` (`login`) and `/auth/request-password-reset` (`password_reset`). The browser sends the
+Cloudflare Turnstile token in the **`X-Turnstile-Token` header** (not the body — the DTOs stay as they
+are); the guard asks Cloudflare's siteverify (5 s timeout, with the visitor's real IP) before the handler
+runs. It runs after the global throttler, so a flood can't turn into a flood of siteverify calls.
+- **On only when both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set** (read per request).
+  `GET /auth/turnstile` → `{ siteKey }` (null when off; `@EdgeCache` LONG) is where the frontend gets the
+  key, so the two sides can't disagree — a secret without a site key would lock everyone out.
+  Dev, CI and the e2e suite run with it off.
+- Refused (403 `Security check failed. Please try again.`): no header, a token over 2,048 chars, a
+  token Cloudflare rejects (invalid / expired / already used), or one solved on another form (`action`
+  mismatch). **Cloudflare unreachable (network error, timeout, 5xx) lets the request through, logged** —
+  the site is served by Cloudflare anyway and the 5/min per-IP throttle still applies.
+- Support tickets / live chat need an account, so they sit behind the registration check rather than
+  their own widget.
+- Frontend: `frontend/lib/turnstile.tsx` (`useTurnstile`). Test: `test/turnstile.e2e-spec.ts`
+  (siteverify stubbed on `TurnstileService.prototype`, keys switched on through `process.env`).
+- Widget: Cloudflare dashboard → Turnstile → "WaveHub" (hostnames `wavehubx.com`, `www.wavehubx.com`,
+  mode Managed). Keys live only in the server's `.env`. Cloudflare's dummy keys
+  (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`, always pass) work for a local try.

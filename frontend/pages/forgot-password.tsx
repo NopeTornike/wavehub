@@ -4,12 +4,14 @@ import { api, errorMessage } from '../lib/api'
 import AuthCardTop from '../components/AuthCardTop'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import PageHead from '../components/PageHead'
+import { useTurnstile } from '../lib/turnstile'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const { turnstileBox, getTurnstileToken, resetTurnstile } = useTurnstile('password_reset')
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -23,13 +25,14 @@ export default function ForgotPassword() {
 
     setSubmitting(true)
     try {
-      await api.requestPasswordReset(email.trim().toLowerCase())
+      await api.requestPasswordReset(email.trim().toLowerCase(), await getTurnstileToken())
       // Backend always resolves ok:true regardless of whether the email is registered
       // (avoids leaking which emails exist) — the UI reflects that same behavior.
       setSuccess('თუ ეს email დარეგისტრირებულია, პაროლის აღდგენის ბმული გამოგზავნილია.')
     } catch (err) {
       setError(errorMessage(err, 'სერვერთან დაკავშირება ვერ მოხერხდა.'))
     } finally {
+      resetTurnstile()
       setSubmitting(false)
     }
   }
@@ -59,6 +62,7 @@ export default function ForgotPassword() {
             />
           </label>
 
+          <div ref={turnstileBox} className="turnstile-box" />
           {error && (
             <p className="auth-status" aria-live="polite" style={{ color: 'var(--red)' }}>
               {error}

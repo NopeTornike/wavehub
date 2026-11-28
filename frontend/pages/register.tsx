@@ -11,6 +11,7 @@ import PasswordInput from '../components/auth/PasswordInput'
 import { useAuthModal } from '../lib/auth-modal'
 import { useAuth } from '../lib/auth'
 import EmailCodeForm from '../components/EmailCodeForm'
+import { useTurnstile } from '../lib/turnstile'
 
 const USERNAME_PATTERN = /^[a-z0-9_-]+$/
 // Mirrors backend/src/auth/password-policy.ts — keep these in sync if that changes.
@@ -38,6 +39,7 @@ export default function Register() {
   const { openLogin } = useAuthModal()
   const { user, refresh } = useAuth()
   const router = useRouter()
+  const { turnstileBox, getTurnstileToken, resetTurnstile } = useTurnstile('register')
   const [submitting, setSubmitting] = useState(false)
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null)
   const [checkingUsername, setCheckingUsername] = useState(false)
@@ -162,15 +164,18 @@ export default function Register() {
 
     setSubmitting(true)
     try {
-      await api.register({
-        username: form.username,
-        email: form.email,
-        firstName: form.firstName,
-        lastName: form.lastName,
-        password: form.password,
-        dateOfBirth,
-        acceptTerms: true,
-      })
+      await api.register(
+        {
+          username: form.username,
+          email: form.email,
+          firstName: form.firstName,
+          lastName: form.lastName,
+          password: form.password,
+          dateOfBirth,
+          acceptTerms: true,
+        },
+        await getTurnstileToken(),
+      )
       setDateOfBirth('')
       setRegisteredEmail(form.email.trim().toLowerCase())
       setSuccess('ok')
@@ -184,6 +189,7 @@ export default function Register() {
     } catch (err) {
       setError(errorMessage(err, 'სერვერთან დაკავშირება ვერ მოხერხდა.'))
     } finally {
+      resetTurnstile()
       setSubmitting(false)
     }
   }
@@ -252,6 +258,7 @@ export default function Register() {
             <input type="checkbox" checked={over13} onChange={(e) => setOver13(e.target.checked)} />
             <span>{CONSENT_TEXTS[ConsentKind.ProfileAccuracy]}</span>
           </label>
+          <div ref={turnstileBox} className="turnstile-box" />
           {error && (
             <p className="ax-error" role="alert">
               {error}

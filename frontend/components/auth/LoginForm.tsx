@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { useTurnstile } from '../../lib/turnstile'
 import AuthIcon from './AuthIcons'
 import PasswordInput from './PasswordInput'
 
@@ -24,6 +25,7 @@ export default function LoginForm({ next, onDone, onSignUp }: { next?: string; o
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const { turnstileBox, getTurnstileToken, resetTurnstile } = useTurnstile('login')
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -35,7 +37,7 @@ export default function LoginForm({ next, onDone, onSignUp }: { next?: string; o
     }
     setSubmitting(true)
     try {
-      await api.login({ username: value, password, remember })
+      await api.login({ username: value, password, remember }, await getTurnstileToken())
       setPassword('')
       await refresh()
       onDone?.()
@@ -44,6 +46,7 @@ export default function LoginForm({ next, onDone, onSignUp }: { next?: string; o
     } catch (err) {
       setError(errorMessage(err, 'სერვერთან დაკავშირება ვერ მოხერხდა.'))
     } finally {
+      resetTurnstile()
       setSubmitting(false)
     }
   }
@@ -65,6 +68,7 @@ export default function LoginForm({ next, onDone, onSignUp }: { next?: string; o
           დაგავიწყდა პაროლი?
         </Link>
       </div>
+      <div ref={turnstileBox} className="turnstile-box" />
       {error && (
         <p className="ax-error" role="alert">
           {error}

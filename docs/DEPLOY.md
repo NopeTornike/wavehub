@@ -604,6 +604,12 @@ DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter`
   and `header_up X-Forwarded-For {client_ip}` to the backend (`TRUST_PROXY=1`). A forged
   CF-Connecting-IP from a non-Cloudflare address is ignored (verified: login throttle still hit the
   real IP). Per-IP DOCKER-USER limits skip Cloudflare ranges.
+- **Turnstile** (bot check on register / login / password reset, 2026-11-28): widget "WaveHub" (Cloudflare
+  dashboard → Turnstile; hostname `wavehubx.com`, Managed, no pre-clearance). Its two keys go in `.env` as
+  `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, then `docker compose up -d backend` (no frontend rebuild:
+  the browser reads the site key from `/api/auth/turnstile`). Both empty = off. After switching it on or
+  off, purge `/api/auth/turnstile` from Cloudflare's cache (Caching → Configuration → Custom Purge) or wait
+  2 minutes. Code and rules: `backend/src/auth/CLAUDE.md`.
 - Verified through Cloudflare: home/marketplace 200 over HTTP/2, `/api/health`, www→apex 301,
   http→https 308, both BOG callbacks reach the backend (200), SSE stream route (401 unauthenticated;
   25 s heartbeat < Cloudflare's 100 s idle timeout), uploads limit 27 MB < Cloudflare's 100 MB.
@@ -645,7 +651,7 @@ bypass of IP-allowlisting Cloudflare). Now nothing listens for web traffic from 
   `sudo ufw allow proto tcp from 0.0.0.0/0 to any port 80,443`; `docker compose up -d caddy` (the old
   Let's Encrypt certificate is still in the `caddy_data` volume and renews itself).
 - Health: `docker compose logs cloudflared | grep "Registered tunnel connection"` (4 lines on start);
-  Cloudflare dashboard → Networking → Tunnels shows the tunnel *Healthy*. If it's down, the site shows
+  Cloudflare dashboard → Zero Trust → Networks → Tunnels shows `wavehub` *Healthy*. If it's down, the site shows
   Cloudflare error 1033 — `docker compose up -d cloudflared`.
 
 ### HTTP flood, 2026-11-28 (Cloudflare 522)

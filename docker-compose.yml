@@ -152,6 +152,9 @@ services:
       REQUEST_LOG: ${REQUEST_LOG:-on}
       # Team Finder: FACEIT Data API key (developers.faceit.com). Empty = levels are self-reported, not verified.
       FACEIT_API_KEY: ${FACEIT_API_KEY:-}
+      # Cloudflare Turnstile bot check on register / login / password reset; both empty = off.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     volumes:
       - uploads:/data/uploads
     expose:

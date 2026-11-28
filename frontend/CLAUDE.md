@@ -1714,3 +1714,13 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
   Services / Steam Keys between the search box and the icons, only at ≥1280px (`.topbar-nav`, end of
   `global.css`). 1280–1499px: search capped at 320px and Steam Keys hidden; 1280–1399px: no icons —
   sized so the signed-in wallet pill still fits at 1280px. English labels (`data-i18n-keep`), like the sidebar.
+
+## Turnstile bot check (2026-11-28)
+`lib/turnstile.tsx` → `useTurnstile(action)` returns `{ turnstileBox, getTurnstileToken, resetTurnstile }`:
+put `<div ref={turnstileBox} className="turnstile-box" />` in the form, send `await getTurnstileToken()`
+as the `api.login/register/requestPasswordReset` second argument (an `X-Turnstile-Token` header), and call
+`resetTurnstile()` in `finally` (a token works once). The site key is fetched once from
+`GET /auth/turnstile`; `null` = off, no script is loaded and no token is sent. The widget is
+`interaction-only` (invisible for most visitors; a suspicious browser gets a checkbox in the box).
+Used by `LoginForm` (page, drawer, phone card), `/register` and `/forgot-password`. Backend rules:
+`backend/src/auth/CLAUDE.md`.

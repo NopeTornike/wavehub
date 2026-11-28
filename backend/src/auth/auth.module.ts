@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { SessionService } from './session.service';
+import { TurnstileGuard, TurnstileService } from './turnstile';
 import { EmailVerificationToken } from './email-verification-token.entity';
 import { PasswordResetToken } from './password-reset-token.entity';
 import { User } from '../users/user.entity';
@@ -33,7 +34,7 @@ if (!jwtSecret) {
     UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionService, AuthGuard],
+  providers: [AuthService, SessionService, AuthGuard, TurnstileService, TurnstileGuard],
   // Re-exports UsersModule (not just AuthGuard/SessionService) — AuthGuard's constructor needs
   // UsersService (added when it started checking suspended/banned status per-request, see
   // auth.guard.ts), and a module that only imports AuthModule needs that dependency visible too.

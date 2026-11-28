@@ -31,9 +31,9 @@ verification that should be re-run on the real server. Deployment steps live in 
       **not lawyer-reviewed** — check them against Georgian law and BOG's merchant requirements
       (consumer refund/withdrawal rights, data-protection notice, marketplace/intermediary status,
       resale of Steam keys, payout/tax treatment). Edit them in Admin → Content.
-- [ ] **CAPTCHA / bot-protection decision.** Registration and login are IP-rate-limited (5/min) but
-      have no CAPTCHA (deliberately deferred, root `CLAUDE.md`). Decide: launch without, or add
-      Cloudflare Turnstile / hCaptcha (needs a site key; small code change on `/auth/register`).
+- [x] **CAPTCHA / bot-protection decision.** Done 2026-11-28: Cloudflare Turnstile on register,
+      login and the password-reset request (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`,
+      `backend/src/auth/CLAUDE.md`), on top of the 5/min per-IP limits.
 - [ ] **Payout process.** Seller withdrawals are *manual*: staff process requests and pay out
       by bank transfer outside the app, then mark them completed. Decide who does this, how often,
       and how the fee/tax side is handled.

@@ -218,7 +218,8 @@ Baseline hardening that exists today (added Phase 2 after a dedicated pass — s
     `npm audit fix`, `@nestjs/common`/`core`/`platform-express` must be kept on matching versions
     (a mismatch breaks Nest at import time); `npm dedupe` cleared a stale nested copy.
 - Not yet done, tracked for later phases: CSRF tokens (see reasoning above — currently judged
-  unnecessary, not forgotten), CAPTCHA/bot-protection on registration. Structured audit logging
+  unnecessary, not forgotten). (Bot protection landed 2026-11-28: **Cloudflare Turnstile** on
+  register / login / password-reset request — `backend/src/auth/CLAUDE.md`.) Structured audit logging
   (§non-negotiable-rule-3) landed in Phase 11a — `audit_logs` (`backend/src/admin/CLAUDE.md`) is a
   manual call at the end of each admin action today, not yet an automatic `@Audited(action)`
   decorator+interceptor.

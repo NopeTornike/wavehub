@@ -26343,3 +26343,9 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   color: #fff !important; background: linear-gradient(135deg, #ff2a8e, #b043ff) !important; box-shadow: 0 0 12px rgba(255, 42, 142, .35) !important;
 }
 .language-switcher-header .language-switcher-options button:not(.is-active):hover { color: #fff; background: rgba(255, 255, 255, .06); }
+
+/* Cloudflare Turnstile bot check (lib/turnstile.tsx) on the login / register / password-reset forms.
+   "interaction-only": empty for most visitors; a suspicious browser gets Cloudflare's checkbox here. */
+.turnstile-box { display: flex; justify-content: center; width: 100%; min-width: 0; }
+.turnstile-box:empty { display: none; }
+.turnstile-box iframe { max-width: 100%; }
