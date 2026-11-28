@@ -2,7 +2,9 @@
 
 Target: one server running Docker Compose — **Caddy** (automatic HTTPS) in front of the **Next.js
 frontend** (`/`), the **NestJS backend** (`/api`), and **PostgreSQL 16**, all on a private Docker
-network. Only ports 80/443 are exposed. One domain serves everything, so there is no CORS and the
+network. Only ports 80/443 are exposed. (**Production since 2026-11-28:** no web port at all — Cloudflare
+→ Cloudflare Tunnel → Caddy over HTTP on the private network; see "Cloudflare Tunnel" below. Sections
+0-5 still describe the original direct setup, which is also the rollback.) One domain serves everything, so there is no CORS and the
 session cookie is scoped to a single host.
 
 > **Honesty note.** The Dockerfiles, compose file, Caddyfile and scripts below were written and
@@ -512,7 +514,8 @@ rebuild the frontend. The session cookie is `SameSite=Lax`, which still works be
 |---|---|
 | `docker compose up` says `set X in .env` | A required variable is empty (by design). |
 | Backend restarts, logs `Refusing to start in production...` | Read the listed problems; fix `.env`. |
-| Caddy can't get a certificate | DNS not pointing here yet, or ports 80/443 blocked (cloud firewall + ufw). |
+| Caddy can't get a certificate | DNS not pointing here yet, or ports 80/443 blocked (cloud firewall + ufw). Behind the Cloudflare Tunnel Caddy has no certificate at all (`auto_https off`) — Cloudflare holds it. |
+| Cloudflare error 1033 / 530 | The tunnel is down: `docker compose ps cloudflared`, `docker compose logs --tail 50 cloudflared`, `docker compose up -d cloudflared`. |
 | Site loads but login/API calls fail | `NEXT_PUBLIC_API_URL` wrong or not rebuilt (`docker compose build frontend`). |
 | Registered users get no email | `EMAIL_PROVIDER=console`, unverified Resend domain, or a bad `RESEND_API_KEY` (backend logs the provider's HTTP status, never the address). |
 | `EACCES` on uploads | The `uploads` volume was created root-owned by an older image: `docker compose exec -u root backend chown -R node:node /data/uploads`. |
@@ -585,26 +588,65 @@ Run once on the VPS (safe to re-run): `cd /opt/wavehub && sudo deploy/host/insta
 
 ## Cloudflare (live since 2026-11-28 05:39 +04)
 DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter` / `rachel.ns.cloudflare.com`).
-- Records: `@` and `www` A → 51.195.201.222 **Proxied**; `mail` A **DNS only** (SMTP can't be proxied;
+- Records: `@` and `www` A → 51.195.201.222 **Proxied** (since the tunnel: proxied CNAMEs →
+  `<tunnel id>.cfargotunnel.com`, see "Cloudflare Tunnel"); `mail` A **DNS only** (SMTP can't be proxied;
   it is also the IP's PTR); the 5 Namecheap `eforward*` MX, SPF, `_dmarc`, `wh2026._domainkey` (DKIM)
   copied as-is. Namecheap email forwarding may stop with custom nameservers — if inbound
   `@wavehubx.com` mail matters, use Cloudflare Email Routing.
-- Settings: SSL/TLS **Full (strict)** (Caddy keeps its own Let's Encrypt cert), **Always Use HTTPS
-  off** (Caddy redirects itself; keeps HTTP-01 renewals working), **Bot Fight Mode off** (on the free
+- Settings: SSL/TLS **Full (strict)** (Caddy kept its own Let's Encrypt cert until the tunnel), **Always
+  Use HTTPS** off until the tunnel (Caddy redirected itself; kept HTTP-01 renewals working) — **on** since,
+  DNSSEC on (DS at Namecheap) and CAA `issue` for letsencrypt.org / pki.goog / ssl.com / sectigo.com
+  (Cloudflare's certificate authorities) since 2026-11-28, **Bot Fight Mode off** (on the free
   plan it can't be skipped for `/api/payments/bog/callback` / `/api/subscriptions/bog-callback`).
   Don't leave "Under Attack" mode on — it challenges BOG's server-to-server callbacks too.
-- Real visitor IP: Caddy `trusted_proxies` (Cloudflare ranges) + `client_ip_headers CF-Connecting-IP`,
+- Real visitor IP: Caddy `trusted_proxies` (Cloudflare ranges until the tunnel; now only the
+  `cloudflared` container, 172.28.0.250) + `client_ip_headers CF-Connecting-IP`,
   and `header_up X-Forwarded-For {client_ip}` to the backend (`TRUST_PROXY=1`). A forged
   CF-Connecting-IP from a non-Cloudflare address is ignored (verified: login throttle still hit the
   real IP). Per-IP DOCKER-USER limits skip Cloudflare ranges.
 - Verified through Cloudflare: home/marketplace 200 over HTTP/2, `/api/health`, www→apex 301,
   http→https 308, both BOG callbacks reach the backend (200), SSE stream route (401 unauthenticated;
   25 s heartbeat < Cloudflare's 100 s idle timeout), uploads limit 27 MB < Cloudflare's 100 MB.
-- **Origin lockdown (do once every resolver has switched, ~24-48 h after go-live):**
+- **Origin lockdown** (superseded by the tunnel — no web port is published any more; kept for the
+  rollback):
   `echo CF_ONLY=1 | sudo tee /etc/default/wavehub-firewall && sudo systemctl restart wavehub-firewall`
   — 80/443 then accept only Cloudflare, so nobody can bypass it via the IP. Undo: delete the file and
   restart the service. Re-check the Cloudflare ranges (cloudflare.com/ips) yearly in both
   `deploy/Caddyfile` and `deploy/host/web-connlimit.sh`.
+
+### Cloudflare Tunnel (2026-11-28) — the server publishes no web ports
+Why: the server's IP is public (`mail.wavehubx.com` A record + SPF — mail can't be proxied). With
+80/443 open, even locked to Cloudflare's ranges, a flood at the IP still reached the server, and anyone
+can point *their own* Cloudflare account at an origin to get around our zone's rules (a known 2024
+bypass of IP-allowlisting Cloudflare). Now nothing listens for web traffic from the internet.
+- `cloudflared` (compose service, image pinned, fixed IP `172.28.0.250`) keeps 4 outbound HTTP/2-over-TCP
+  connections to Cloudflare (`protocol: http2` — QUIC/UDP 7844 timed out from this VPS) and hands every
+  request to `caddy:80` (`deploy/cloudflared/config.yml`). Tunnel `wavehub`, id in `.env`
+  `CLOUDFLARE_TUNNEL_ID`; DNS `@` and `www` are proxied CNAMEs → `<id>.cfargotunnel.com`.
+- Credentials: `/opt/wavehub/.cloudflared/credentials.json` only (mode 0400, uid 65532 = the image's
+  nonroot user; git- and docker-ignored). The account certificate `cert.pem` used to create the tunnel
+  and its DNS routes was deleted afterwards — to add a route again: `cloudflared tunnel login` (writes a
+  new `cert.pem` into that folder after you approve the link in the Cloudflare dashboard), then
+  `docker run --rm -v /opt/wavehub/.cloudflared:/home/nonroot/.cloudflared cloudflare/cloudflared:<ver>
+  tunnel route dns --overwrite-dns <id> <hostname>`, then delete `cert.pem` again.
+- Caddy: `auto_https off`, sites `http://{$DOMAIN}` / `http://www.{$DOMAIN}`, no `ports:`. Visitor IP:
+  `trusted_proxies 172.28.0.250/32` + `CF-Connecting-IP`. A visitor who opened `http://` is redirected
+  by Caddy (`X-Forwarded-Proto: http`), and Cloudflare "Always Use HTTPS" is on too.
+- Host: ufw no longer allows 80/443; `wavehub-firewall.service` (DOCKER-USER limits for published 80/443)
+  is now a no-op but harmless. The Caddy rate limits, the edge cache and every Cloudflare rule still
+  apply (they key on the hostname/visitor, not on how the origin is reached).
+- Switch-over was done without downtime: Caddy served both HTTPS (direct) and HTTP (tunnel), the tunnel
+  was proved on a throwaway hostname, `route dns --overwrite-dns` replaced the A records in place, and the
+  DOCKER-USER counter showed zero new direct connections before the ports were closed.
+- **Rollback** (tunnel broken and not fixable quickly): in Cloudflare DNS replace the `@` and `www`
+  CNAMEs with proxied A records → the server IP; in `deploy/Caddyfile` remove `auto_https off`, put the
+  `{$DOMAIN}` / `www.{$DOMAIN}` HTTPS addresses back next to the `http://` ones and add Cloudflare's
+  ranges back to `trusted_proxies`; give the `caddy` service `ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]`;
+  `sudo ufw allow proto tcp from 0.0.0.0/0 to any port 80,443`; `docker compose up -d caddy` (the old
+  Let's Encrypt certificate is still in the `caddy_data` volume and renews itself).
+- Health: `docker compose logs cloudflared | grep "Registered tunnel connection"` (4 lines on start);
+  Cloudflare dashboard → Networking → Tunnels shows the tunnel *Healthy*. If it's down, the site shows
+  Cloudflare error 1033 — `docker compose up -d cloudflared`.
 
 ### HTTP flood, 2026-11-28 (Cloudflare 522)
 A botnet (mostly ID/BR/IN/BD/US/MX, ~8 M requests on `/`, peaks ~1,500 req/s) looked like Chrome. Next.js
@@ -618,6 +660,7 @@ Server side (done):
   directly (it shows in Caddy logs as `client_ip` `172.28.0.1`, docker-proxy's address). Compose now
   publishes `0.0.0.0:80/443` only, and ufw allows 80/443 for IPv4 only. Cloudflare reaches the origin
   over IPv4 (A record only) — **never add an AAAA record for `@`/`www`, and keep the ports IPv4-only.**
+  (Since the tunnel no web port is published at all; this still applies to the rollback.)
 - Caddyfile: `reverse_proxy frontend` fails fast (`dial_timeout 2s`, `lb_try_duration 5s`).
 - Caddy `mem_limit` 768m → 1536m.
 - **Request limits in Caddy** (custom image `deploy/caddy/Dockerfile` = Caddy 2.11.4 + `caddy-ratelimit`
@@ -664,4 +707,4 @@ Never use "Under Attack" mode or Bot Fight Mode: both challenge BOG's server-to-
 `/api/`, so top-ups/subscriptions would stop being credited. Cloudflare's network-layer, SSL/TLS and HTTP
 DDoS managed rulesets are on by default (Security → DDoS protection); volumetric floods at the bare IP
 are OVH's anti-DDoS. The origin IP stays public through `mail.wavehubx.com` / SPF (mail can't be proxied);
-80/443 only accept Cloudflare, so that only matters for raw network floods.
+since the Cloudflare Tunnel no web port is open there at all, so that only matters for raw network floods.

@@ -371,8 +371,9 @@ suspension activated a never-verified account; illegal status transitions return
 
 ## Docker / production deployment
 
-**Production = one Ubuntu 24.04 VPS running `docker-compose.yml`** (Caddy auto-HTTPS → Next.js
-frontend at `/`, NestJS backend at `/api`, Postgres 16; only Caddy publishes ports). The step-by-step
+**Production = one Ubuntu 24.04 VPS running `docker-compose.yml`** (Cloudflare → Cloudflare Tunnel
+(`cloudflared`) → Caddy → Next.js frontend at `/`, NestJS backend at `/api`, Postgres 16; **since
+2026-11-28 nothing publishes a port** — `docs/DEPLOY.md` → "Cloudflare Tunnel", incl. rollback). The step-by-step
 runbook is `docs/DEPLOY.md`, every env var is in `/.env.production.example`, the go-live list is
 `docs/LAUNCH_CHECKLIST.md`. Local try-out with dev defaults: `docker-compose.local.yml`.
 
@@ -399,8 +400,9 @@ runbook is `docs/DEPLOY.md`, every env var is in `/.env.production.example`, the
   `node_modules` (bcrypt, Next/SWC) with the host's.
 - Scripts: `scripts/backup.sh` (pg_dump + uploads tarball, retention, integrity check) and
   `scripts/restore-db.sh`. Reverse-proxy config: `deploy/Caddyfile`.
-- **DDoS (2026-11-28):** Cloudflare custom rules + one rate limit, web ports published on **IPv4 only**
-  (an IPv6 listener bypassed Cloudflare), Caddy fail-fast to the frontend and a 1.5 GB cap, Caddy
+- **DDoS (2026-11-28):** Cloudflare custom rules + one rate limit, the site behind a **Cloudflare Tunnel**
+  with no web port open (before that: ports IPv4-only — an IPv6 listener had bypassed Cloudflare),
+  DNSSEC + CAA, Caddy fail-fast to the frontend and a 1.5 GB cap, Caddy
   per-IP + total request limits (custom image with the rate_limit plugin, instant 429), pages
   cached 60 s at Cloudflare's edge, and the public `/api` lists cached 15-60 s there too (`@EdgeCache`,
   `backend/src/common/CLAUDE.md` — never on a per-user route). Runbook and

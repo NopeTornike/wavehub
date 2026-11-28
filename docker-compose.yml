@@ -1,16 +1,17 @@
-# PRODUCTION stack for a single VPS: Caddy (auto-HTTPS reverse proxy) + Postgres + backend + frontend.
+# PRODUCTION stack for a single VPS: Cloudflare Tunnel (cloudflared) -> Caddy (reverse proxy) + Postgres +
+# backend + frontend.
 # Read docs/DEPLOY.md. Configuration comes from a `.env` file next to this one (copy
 # .env.production.example) — compose reads it automatically for the ${VAR} substitutions below.
 # Secrets are REQUIRED (`:?`): `docker compose up` refuses to start with a clear message if one is
 # missing, instead of falling back to an insecure default. For a local try-out with dev defaults use
 # docker-compose.local.yml instead.
 #
-# Network exposure: ONLY Caddy publishes ports (80/443) — and from step B of the 2026-11-28 Cloudflare
-# Tunnel switch, nothing does: `cloudflared` connects out to Cloudflare and hands requests to Caddy on
-# the private network (deploy/cloudflared/config.yml). Postgres, backend and frontend are reachable
-# solely on the private compose network — never `ports:` them, or Docker will publish them past the
-# host firewall (ufw does not filter Docker-published ports) and the backend's rate limiting (which
-# trusts X-Forwarded-For from Caddy, TRUST_PROXY=1) could be bypassed by talking to it directly.
+# Network exposure: NOTHING publishes ports (since 2026-11-28). `cloudflared` connects out to Cloudflare
+# and hands requests to Caddy on the private network (deploy/cloudflared/config.yml). Caddy, Postgres,
+# backend and frontend are reachable solely on the private compose network — never `ports:` them, or
+# Docker will publish them past the host firewall (ufw does not filter Docker-published ports), past
+# Cloudflare and its rules, and the rate limits (which trust the visitor IP that Caddy / cloudflared
+# pass on) could be bypassed by talking to a service directly.
 
 x-logging: &default-logging
   driver: json-file
@@ -25,13 +26,10 @@ services:
       context: ./deploy/caddy
     image: wavehub-caddy:2.11.4-ratelimit
     restart: unless-stopped
-    ports:
-      # IPv4 only (2026-11-28): published on [::] too, the web ports were reachable straight over the
-      # VPS's IPv6 address, bypassing Cloudflare and the IPv4-only Cloudflare lockdown in
-      # deploy/host/web-connlimit.sh — part of that day's flood came in that way. Cloudflare reaches
-      # the origin over IPv4 (the DNS has only an A record), so nothing legitimate uses IPv6 here.
-      - "0.0.0.0:80:80"
-      - "0.0.0.0:443:443" # TCP only — no 443/udp: HTTP/3 is off (deploy/Caddyfile, 2026-11-27 UDP flood)
+    # No `ports:` (2026-11-28): Caddy is reached only through the Cloudflare Tunnel (cloudflared below,
+    # on the private network), so nothing on this server listens for web traffic from the internet —
+    # floods at the server's IP can't touch the site. Earlier the ports were published IPv4-only and
+    # locked to Cloudflare's addresses (deploy/host/web-connlimit.sh); docs/DEPLOY.md has the rollback.
     # Cap Caddy's memory so a flood can only get Caddy restarted, never starve the VPS (it reached
     # 6-7 GB and froze SSH + the database on 2026-11-27). Raised 768m -> 1536m on 2026-11-28: a
     # ~1,500 req/s HTTP flood OOM-killed it at 768m; 1.5 GB still leaves the host >1.5 GB free.
@@ -43,7 +41,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL (Let's Encrypt expiry notices) in .env}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data # certificates — losing this volume means re-issuing (rate-limited by Let's Encrypt)
+      - caddy_data:/data # old Let's Encrypt certificates (unused since the tunnel; kept for a rollback)
       - caddy_config:/config
     depends_on:
       backend:
