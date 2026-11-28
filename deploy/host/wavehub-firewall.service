@@ -1,0 +1,13 @@
+# /etc/systemd/system/wavehub-firewall.service — installed by deploy/host/install.sh.
+[Unit]
+Description=WaveHub per-IP web connection limits (DOCKER-USER)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/wavehub/deploy/host/web-connlimit.sh
+
+[Install]
+WantedBy=multi-user.target

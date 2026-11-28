@@ -1,0 +1,26 @@
+# /etc/fail2ban/jail.d/wavehub.local — installed by deploy/host/install.sh.
+# Ubuntu 24.04 runs SSH as ssh.service (socket-activated), but fail2ban's stock sshd jail matches
+# _SYSTEMD_UNIT=sshd.service, so it saw 30 of ~4,200 failed logins in two weeks (found 2026-11-28).
+# Match the sshd process name instead, and ban repeat offenders for longer each time.
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+bantime.increment = true
+bantime.maxtime = 1w
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled = true
+backend = systemd
+journalmatch = _COMM=sshd
+mode = aggressive
+
+# IPs banned 3+ times in a day are banned for a week on every port.
+[recidive]
+enabled = true
+backend = auto
+logpath = /var/log/fail2ban.log
+findtime = 1d
+maxretry = 3
+bantime = 1w
