@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from 'react'
 import { ConsentKind } from '@wavehub/shared-types'
 import ConsentCheck from './ConsentCheck'

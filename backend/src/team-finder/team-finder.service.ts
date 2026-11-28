@@ -411,7 +411,11 @@ export class TeamFinderService {
     const asRow = (p: TeamFinderPlayer) => ({ ...p, level: p.faceitLevel, elo: p.faceitElo });
     const self = (await this.playersOf([userId])).get(userId)!;
     const squad = pickSquad(asRow(self), pool.map(asRow));
-    if (squad) return { kind: 'squad', players: [self, ...squad.map(({ level: _l, elo: _e, ...p }) => p as TeamFinderPlayer)] };
+    if (squad) {
+      // pickSquad works on scoring rows (level/elo added); hand back the original player objects.
+      const byId = new Map(pool.map((p) => [p.userId, p]));
+      return { kind: 'squad', players: [self, ...squad.map((row) => byId.get(row.userId)!)] };
+    }
 
     // 3) Nobody close enough — still offer the nearest team with my slot open, if any.
     const any = teams

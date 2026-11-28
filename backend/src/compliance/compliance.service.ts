@@ -5,7 +5,6 @@ import {
   ageOn,
   ConsentKind,
   MIN_ACCOUNT_AGE,
-  PAID_TOURNAMENT_MIN_AGE,
   TERMS_VERSION,
 } from '@wavehub/shared-types';
 import type { ComplianceStatus, ConsentRecordView } from '@wavehub/shared-types';

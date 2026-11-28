@@ -946,10 +946,11 @@ function HeroBanner({ banner, banners, rotation }: { banner: PublicBanner; banne
     if (videoEmbed?.provider === 'youtube') iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*')
     if (videoEmbed?.provider === 'vimeo') iframeRef.current?.contentWindow?.postMessage({ method: 'play' }, '*')
   }
+  const videoProvider = videoEmbed?.provider
   // Native video reports its state directly. YouTube and Vimeo expose the same state through
   // postMessage, allowing their pause controls to restore the banner CTA as well.
   useEffect(() => {
-    if (!videoOpen || !videoEmbed || videoEmbed.provider === 'file') return
+    if (!videoOpen || !videoProvider || videoProvider === 'file') return
     const onMessage = (event: MessageEvent) => {
       let host = ''
       try {
@@ -957,7 +958,7 @@ function HeroBanner({ banner, banners, rotation }: { banner: PublicBanner; banne
       } catch {
         return
       }
-      if (videoEmbed.provider === 'youtube' && /(^|\.)youtube\.com$/.test(host)) {
+      if (videoProvider === 'youtube' && /(^|\.)youtube\.com$/.test(host)) {
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
           if (data?.event === 'onStateChange') setVideoPlaying(data.info === 1)
@@ -965,15 +966,15 @@ function HeroBanner({ banner, banners, rotation }: { banner: PublicBanner; banne
           // Ignore messages unrelated to the YouTube player.
         }
       }
-      if (videoEmbed.provider === 'vimeo' && /(^|\.)vimeo\.com$/.test(host) && event.data?.event) {
+      if (videoProvider === 'vimeo' && /(^|\.)vimeo\.com$/.test(host) && event.data?.event) {
         if (event.data.event === 'play') setVideoPlaying(true)
         if (event.data.event === 'pause' || event.data.event === 'ended') setVideoPlaying(false)
       }
     }
     window.addEventListener('message', onMessage)
     const timer = window.setTimeout(() => {
-      if (videoEmbed.provider === 'youtube') iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*')
-      if (videoEmbed.provider === 'vimeo') {
+      if (videoProvider === 'youtube') iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*')
+      if (videoProvider === 'vimeo') {
         iframeRef.current?.contentWindow?.postMessage({ method: 'addEventListener', value: 'play' }, '*')
         iframeRef.current?.contentWindow?.postMessage({ method: 'addEventListener', value: 'pause' }, '*')
         iframeRef.current?.contentWindow?.postMessage({ method: 'addEventListener', value: 'ended' }, '*')
@@ -983,7 +984,7 @@ function HeroBanner({ banner, banners, rotation }: { banner: PublicBanner; banne
       window.removeEventListener('message', onMessage)
       window.clearTimeout(timer)
     }
-  }, [videoOpen, videoEmbed?.provider])
+  }, [videoOpen, videoProvider])
   const copy =
     title || subtitle || button || kicker ? (
       <span className="hero-banner-copy">
