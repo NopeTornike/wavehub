@@ -576,6 +576,9 @@ firewall to Disabled in that page (instant) — the KVM console works regardless
 
 ## Host hardening (2026-11-28) — `deploy/host/`
 Run once on the VPS (safe to re-run): `cd /opt/wavehub && sudo deploy/host/install.sh`. It installs:
+- `sshd-wavehub.conf` → `/etc/ssh/sshd_config.d/00-wavehub-hardening.conf` (2026-11-28): key-only, no root,
+  only `ubuntu`, no agent/TCP/X11 forwarding, 3 tries, 20 s to log in. Port 22 stays open to the internet
+  on purpose (home IPs change; a lockout would need the OVH KVM) — key-only + fail2ban covers it.
 - `fail2ban-wavehub.local` → the sshd jail matches `_COMM=sshd` (Ubuntu 24.04's unit is `ssh.service`,
   so the stock jail saw 30 of ~4,200 failures), 5 tries / 10 min → 1 h ban, doubling up to a week,
   plus a `recidive` jail (3 bans a day → a week on every port).

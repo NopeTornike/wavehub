@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 install -m 0644 fail2ban-wavehub.local /etc/fail2ban/jail.d/wavehub.local
 fail2ban-client -t >/dev/null
 systemctl restart fail2ban
+install -m 0644 sshd-wavehub.conf /etc/ssh/sshd_config.d/00-wavehub-hardening.conf
+sshd -t
+systemctl reload ssh
 install -m 0644 sysctl-wavehub.conf /etc/sysctl.d/90-wavehub.conf
 sysctl -q -p /etc/sysctl.d/90-wavehub.conf
 install -m 0644 wavehub-firewall.service /etc/systemd/system/wavehub-firewall.service
