@@ -26156,3 +26156,25 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .home-how-section .how-stepper { grid-template-columns: repeat(4, max-content); column-gap: 6px; scrollbar-width: none; }
   .home-how-section .how-step { padding: 0 16px; }
 }
+
+/* Legal pages + consents (2026-11-28). On phones the long Georgian title word
+   ("კონფიდენციალურობის") was split mid-word at 31px; it now fits on one line. The register page's
+   consent checkboxes rendered as ~10px grey browser boxes; all consent checkboxes now use the
+   site's own box (dark, pink outline, gradient fill with a tick when checked). */
+@media (max-width: 480px) { .policy-hero h1 { font-size: 24px; line-height: 1.25; overflow-wrap: normal; } }
+.ax-check input[type='checkbox'], .consent-check input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; display: grid; place-items: center;
+  width: 20px !important; height: 20px !important; min-width: 20px; margin: 1px 0 0; padding: 0;
+  border: 1.5px solid rgba(255, 79, 176, .6); border-radius: 6px; background: rgba(10, 8, 24, .9);
+  cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.ax-check input[type='checkbox']::after, .consent-check input[type='checkbox']::after {
+  content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0); transition: transform .12s;
+}
+.ax-check input[type='checkbox']:checked, .consent-check input[type='checkbox']:checked {
+  border-color: transparent; background: linear-gradient(135deg, #ff4fb0, #8f45ff); box-shadow: 0 0 12px rgba(255, 79, 176, .35);
+}
+.ax-check input[type='checkbox']:checked::after, .consent-check input[type='checkbox']:checked::after { transform: rotate(45deg) scale(1); }
+.ax-check input[type='checkbox']:focus-visible, .consent-check input[type='checkbox']:focus-visible { outline: 2px solid #ff4fb0; outline-offset: 2px; }
+.ax-terms { gap: 12px; font-size: 13.5px; }
