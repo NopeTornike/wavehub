@@ -78,6 +78,11 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   lastSeenAt: Date | null;
 
+  // Session revocation (2026-11-28): AuthGuard rejects any session token issued before this moment.
+  // Set by a password reset and by "log out on all devices", so a stolen cookie dies with them.
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  sessionsValidAfter: Date | null;
+
   // Public profile details, edited on the Settings page (users/profile.controller.ts).
   @Column({ type: 'varchar', length: 300, nullable: true })
   bio: string | null;

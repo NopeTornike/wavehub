@@ -27,9 +27,11 @@ export class AuthGuard implements CanActivate {
     }
 
     let userId: string;
+    let issuedAt = 0;
     try {
       const payload = this.sessions.verify(token);
       userId = payload.sub;
+      issuedAt = payload.iat ?? 0;
     } catch {
       throw new UnauthorizedException('Session expired or invalid');
     }
@@ -39,6 +41,10 @@ export class AuthGuard implements CanActivate {
     // session, not a suspension — 401 so the client re-prompts login instead of showing a
     // misleading "suspended or banned" message for something that isn't either.
     if (!user) {
+      throw new UnauthorizedException('Session expired or invalid');
+    }
+    // Revoked by a password reset or "log out on all devices" (iat is whole seconds).
+    if (user.sessionsValidAfter && issuedAt < Math.floor(user.sessionsValidAfter.getTime() / 1000)) {
       throw new UnauthorizedException('Session expired or invalid');
     }
     if (user.status === UserStatus.Suspended || user.status === UserStatus.Banned) {

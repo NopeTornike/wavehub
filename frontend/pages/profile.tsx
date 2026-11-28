@@ -362,6 +362,24 @@ export default function Profile() {
               <button className="secondary-seller-action" id="profileLogoutButton" type="button" onClick={() => void logout()}>
                 გასვლა
               </button>
+              <button
+                className="secondary-seller-action"
+                id="profileLogoutAllButton"
+                type="button"
+                title="ყველა მოწყობილობიდან გამოსვლა — თუ ვინმეს შენი სესია ჰქონდა, ის აღარ იმუშავებს"
+                onClick={async () => {
+                  if (!window.confirm('გამოვიდე ყველა მოწყობილობიდან? თავიდან შესვლა ყველგან დაგჭირდება.')) return
+                  try {
+                    await api.logoutAll()
+                  } catch (err) {
+                    setStatus({ kind: 'error', text: errorMessage(err, 'ვერ მოხერხდა. სცადე თავიდან.') })
+                    return
+                  }
+                  await logout()
+                }}
+              >
+                ყველა მოწყობილობიდან გასვლა
+              </button>
               <p className={`seller-status${status.kind ? ` ${status.kind}` : ''}`} id="profileStatus" aria-live="polite">
                 {status.text}
               </p>

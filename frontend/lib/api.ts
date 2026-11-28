@@ -463,6 +463,8 @@ export const api = {
     }),
 
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),
+  // Signs out every device (a stolen session cookie stops working too).
+  logoutAll: () => request<{ ok: true }>('/auth/logout-all', { method: 'POST' }),
 
   me: () => request<AuthMeResponse & { ok: true }>('/auth/me'),
 

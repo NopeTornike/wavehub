@@ -10,11 +10,12 @@ const SHORT_SESSION_TTL_SECONDS = 60 * 60 * 24;
 
 export interface SessionPayload {
   sub: string;
+  iat?: number;
 }
 
-// Stateless JWT-in-httpOnly-cookie session — no `sessions` table. Chosen over a DB-backed session
-// for simplicity; if a real logout-everywhere/session-revocation requirement shows up later, that's
-// the point to add a session table (or a Redis-backed denylist), not before.
+// Stateless JWT-in-httpOnly-cookie session — no `sessions` table. Revocation is per account:
+// `users.sessionsValidAfter` (password reset, "log out on all devices") makes AuthGuard reject every
+// token issued before it.
 @Injectable()
 export class SessionService {
   constructor(private readonly jwt: JwtService) {}

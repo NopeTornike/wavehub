@@ -17,8 +17,13 @@ export class UsersService {
   // Minimal projection for AuthGuard's per-request suspended/banned check — deliberately not
   // `findById` (which also selects passwordHash-adjacent columns unnecessarily for a check that
   // runs on every guarded request).
-  findStatusById(id: string): Promise<Pick<User, 'id' | 'status'> | null> {
-    return this.repo.findOne({ where: { id }, select: ['id', 'status'] });
+  findStatusById(id: string): Promise<Pick<User, 'id' | 'status' | 'sessionsValidAfter'> | null> {
+    return this.repo.findOne({ where: { id }, select: ['id', 'status', 'sessionsValidAfter'] });
+  }
+
+  // Every session token issued before now stops working (AuthGuard compares the token's iat).
+  async revokeSessions(id: string): Promise<void> {
+    await this.repo.update(id, { sessionsValidAfter: new Date() });
   }
 
   // One conditional UPDATE, not a read-then-write: the WHERE clause makes it a no-op when the stamp
@@ -47,7 +52,7 @@ export class UsersService {
   }
 
   async setPasswordHash(id: string, passwordHash: string) {
-    await this.repo.update(id, { passwordHash });
+    await this.repo.update(id, { passwordHash, sessionsValidAfter: new Date() });
   }
 
   // Public username search: active accounts only, case-insensitive substring match, exact match

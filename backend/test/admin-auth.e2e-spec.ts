@@ -107,6 +107,35 @@ describe('admin role guard matrix + account security (e2e)', () => {
       expect(row.h).not.toContain('NewPassw0rd!');
     });
 
+    it('a password reset signs out every existing session (a stolen cookie dies with it)', async () => {
+      const user = await registerUser(ctx, 'resetrev');
+      const stolen = new Client(ctx.baseUrl);
+      (stolen as any).cookie = (user.client as any).cookie;
+      expect((await stolen.get('/auth/me')).status).toBe(200);
+      await new Promise((r) => setTimeout(r, 1100)); // token iat is whole seconds
+      const token = await reset(user);
+      expect((await new Client(ctx.baseUrl).post('/auth/reset-password', { token, newPassword: 'NewPassw0rd!' })).status).toBe(200);
+      expect((await stolen.get('/auth/me')).status).toBe(401);
+      expect((await user.client.get('/auth/me')).status).toBe(401);
+      const fresh = new Client(ctx.baseUrl);
+      expect((await fresh.post('/auth/login', { username: user.username, password: 'NewPassw0rd!' })).status).toBe(200);
+      expect((await fresh.get('/auth/me')).status).toBe(200);
+    });
+
+    it('log out on all devices revokes every session, including copies of the cookie', async () => {
+      const user = await registerUser(ctx, 'logoutall');
+      const stolen = new Client(ctx.baseUrl);
+      (stolen as any).cookie = (user.client as any).cookie;
+      await new Promise((r) => setTimeout(r, 1100));
+      expect((await new Client(ctx.baseUrl).post('/auth/logout-all', {})).status).toBe(401);
+      expect((await user.client.post('/auth/logout-all', {})).status).toBe(200);
+      expect((await stolen.get('/auth/me')).status).toBe(401);
+      expect((await stolen.post('/auth/logout-all', {})).status).toBe(401);
+      const fresh = new Client(ctx.baseUrl);
+      expect((await fresh.post('/auth/login', { username: user.username, password: 'E2ePassw0rd!' })).status).toBe(200);
+      expect((await fresh.get('/auth/me')).status).toBe(200);
+    });
+
     it('an expired reset token is refused', async () => {
       const user = await registerUser(ctx, 'resetexp');
       const token = await reset(user);

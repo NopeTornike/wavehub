@@ -151,3 +151,11 @@ registration, and on `/verify-email`. Test: `test/auth.e2e-spec.ts`.
   signs the user out locally and opens the sign-in window over the same page with a "session
   expired, your form is kept" note — no navigation, so a half-filled form survives.
 - e2e: `test/auth.e2e-spec.ts` ("renews an aged session…").
+
+## Session revocation (2026-11-28)
+`users."sessionsValidAfter"` (migration `1784401000000-SessionRevocation`, `select: false`): `AuthGuard`
+rejects (401) any token whose `iat` is before it. Set by a password reset (`resetPassword`,
+`UsersService#setPasswordHash`) and by `POST /auth/logout-all` (Settings → "ყველა მოწყობილობიდან
+გასვლა"), so a stolen session cookie stops working at once. Plain `POST /auth/logout` still only clears
+this browser's cookie. E2E: `admin-auth` "password reset signs out every existing session" and
+"log out on all devices".

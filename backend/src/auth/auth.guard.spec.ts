@@ -4,7 +4,7 @@ import { AuthGuard } from './auth.guard';
 import { SESSION_COOKIE_NAME } from './session.service';
 
 describe('AuthGuard', () => {
-  function build(cookieToken: string | undefined, verifyResult: { sub: string } | Error, statusUser: any) {
+  function build(cookieToken: string | undefined, verifyResult: { sub: string; iat?: number } | Error, statusUser: any) {
     const sessions = {
       verify: jest.fn(() => {
         if (verifyResult instanceof Error) throw verifyResult;
@@ -61,6 +61,20 @@ describe('AuthGuard', () => {
       { sub: 'user-1' },
       { id: 'user-1', status: UserStatus.PendingVerification },
     );
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('rejects a token issued before the account revoked its sessions', async () => {
+    const revokedAt = new Date('2026-11-28T10:00:00Z');
+    const iat = Math.floor(revokedAt.getTime() / 1000) - 60;
+    const { guard, context } = build('old-token', { sub: 'user-1', iat }, { id: 'user-1', status: UserStatus.Active, sessionsValidAfter: revokedAt });
+    await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('accepts a token issued after the revocation', async () => {
+    const revokedAt = new Date('2026-11-28T10:00:00Z');
+    const iat = Math.floor(revokedAt.getTime() / 1000) + 5;
+    const { guard, context } = build('new-token', { sub: 'user-1', iat }, { id: 'user-1', status: UserStatus.Active, sessionsValidAfter: revokedAt });
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 });

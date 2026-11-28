@@ -160,6 +160,16 @@ export class AuthController {
     return { ok: true };
   }
 
+  // Signs out every device, this one included (a stolen session cookie stops working at once).
+  @Post('logout-all')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logoutAll(@CurrentUserId() userId: string, @Res({ passthrough: true }) res: Response) {
+    await this.usersService.revokeSessions(userId);
+    this.sessions.clear(res);
+    return { ok: true };
+  }
+
   @Get('me')
   @UseGuards(AuthGuard)
   async me(@CurrentUserId() userId: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {

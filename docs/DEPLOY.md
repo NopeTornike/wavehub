@@ -570,3 +570,15 @@ Verified after enabling: site 200 over HTTP/2, `/api/health` ok, SSH, DNS, NTP s
 200, Resend 200, outbound SMTP 25 open. **A new service that needs an inbound port must get a rule
 here as well as in ufw / compose, or it is silently dropped.** If something breaks, toggle the
 firewall to Disabled in that page (instant) — the KVM console works regardless.
+
+## Host hardening (2026-11-28) — `deploy/host/`
+Run once on the VPS (safe to re-run): `cd /opt/wavehub && sudo deploy/host/install.sh`. It installs:
+- `fail2ban-wavehub.local` → the sshd jail matches `_COMM=sshd` (Ubuntu 24.04's unit is `ssh.service`,
+  so the stock jail saw 30 of ~4,200 failures), 5 tries / 10 min → 1 h ban, doubling up to a week,
+  plus a `recidive` jail (3 bans a day → a week on every port).
+- `sysctl-wavehub.conf` → bigger SYN backlog, 2 SYN-ACK retries, shorter FIN timeout, no ICMP
+  redirects / source routing.
+- `wavehub-firewall.service` → `web-connlimit.sh` at boot: per-IP limits on new connections to 80/443
+  in `DOCKER-USER` (published Docker ports bypass ufw): >200 concurrent → reset, >40 new/s (burst 200)
+  → drop. **Remove or rewrite these when the site moves behind Cloudflare** (all traffic then comes
+  from Cloudflare's IPs).

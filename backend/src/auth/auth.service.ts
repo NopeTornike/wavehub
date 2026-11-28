@@ -240,7 +240,8 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.resetTokens.update(token.id, { consumedAt: new Date() });
-    await this.users.update(token.userId, { passwordHash });
+    // Signs out every existing session too — a reset is what someone does after a stolen cookie.
+    await this.users.update(token.userId, { passwordHash, sessionsValidAfter: new Date() });
   }
 
   // Best-effort cleanup of expired/consumed tokens — not scheduled anywhere yet (no cron
