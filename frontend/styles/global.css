@@ -26239,3 +26239,57 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .topbar-nav svg { display: none; }
   .topbar-nav a { padding: 0 10px; }
 }
+
+/* Hover polish + border lights (owner 2026-11-28: "adjustments on hover effects ... little border
+   lights"). Mouse/trackpad devices only — touch screens keep their static cards. One shared feel:
+   cards lift 4px on a soft curve with a pink glow, and a thin pink→violet light runs around the
+   card's border while hovered. Only transform/opacity/box-shadow change; the running light is a
+   single hovered card's masked conic gradient, so nothing animates when no card is hovered.
+   With "reduce motion" the cards don't move and the light stays still. */
+@property --wh-light { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes wh-light-run { to { --wh-light: 360deg; } }
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card) {
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1), box-shadow .28s ease, border-color .28s ease !important;
+  }
+  :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card)::before {
+    content: ''; position: absolute; z-index: 3; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+    background: conic-gradient(from var(--wh-light), transparent 0 62%, rgba(255, 42, 142, .95) 76%, rgba(176, 67, 255, .95) 86%, transparent 96%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    opacity: 0; transition: opacity .3s ease;
+  }
+  :is(.cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .rc-card) { position: relative; }
+  :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card):hover::before {
+    opacity: 1; animation: wh-light-run 2.6s linear infinite;
+  }
+
+  .marketplace-card.pc-card:hover { transform: translateY(-4px) !important; box-shadow: 0 14px 34px rgba(0, 0, 0, .38), 0 0 34px var(--pc-rim-glow, rgba(255, 42, 142, .22)) !important; }
+  :is(.cl-card, .home-featured-card, .home-marketplace-game-card, .wt-card-lg, .wt-card-sm):hover {
+    transform: translateY(-4px) !important;
+    border-color: rgba(255, 45, 143, .5) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .36), 0 0 26px rgba(255, 42, 142, .16) !important;
+  }
+  .hs-card:hover { transform: translateY(-4px) !important; }
+  .rc-card:hover { transform: translateY(-3px) !important; }
+
+  /* Pictures brighten a touch, and zoom where their frame clips them. */
+  :is(.marketplace-card.pc-card .pc-cover, .home-featured-image, .home-marketplace-game-card, .wt-card-cover, .cl-card) img { transition: transform .45s cubic-bezier(.2, .8, .2, 1), filter .3s ease; }
+  :is(.marketplace-card.pc-card, .cl-card, .home-featured-card, .home-marketplace-game-card, .wt-card-lg):hover img { filter: brightness(1.08) saturate(1.06); }
+  :is(.home-featured-card:hover .home-featured-image, .home-marketplace-game-card:hover, .wt-card-cover:hover) img { transform: scale(1.05); }
+
+  /* Buttons: pink buttons glow and lift; any button settles back down when pressed. */
+  :is(.seller-button, .pc-details, .auth-open-button.primary, .join, .home-top-wallet, .topbar-nav a) { transition: transform .2s ease, box-shadow .25s ease, filter .2s ease, background .2s ease, border-color .2s ease, color .2s ease; }
+  :is(.seller-button, .auth-open-button.primary, .join):hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(255, 42, 142, .35); filter: brightness(1.08); }
+  .home-top-wallet:hover { border-color: rgba(255, 60, 160, .75); box-shadow: inset 0 0 16px rgba(255, 27, 132, .1), 0 0 20px rgba(255, 27, 132, .22); }
+  .icon-button { transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+  .icon-button:hover { border-color: rgba(255, 45, 143, .45); box-shadow: 0 0 16px rgba(255, 42, 142, .16); }
+  :is(.seller-button, .pc-details, .auth-open-button, .join, .icon-button, .topbar-nav a):active { transform: translateY(0) scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card):hover { transform: none !important; }
+  :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card):hover::before { animation: none; --wh-light: 200deg; }
+  :is(.home-featured-card, .home-marketplace-game-card, .wt-card-cover) img { transform: none !important; }
+}
