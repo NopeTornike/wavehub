@@ -607,15 +607,31 @@ DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter`
   `deploy/Caddyfile` and `deploy/host/web-connlimit.sh`.
 
 ### HTTP flood, 2026-11-28 (Cloudflare 522)
-A botnet (mostly ID/BR/IN/BD/US/MX, ~1,500 req/s, all on `/`) came through Cloudflare looking like Chrome.
-Next.js saturated, Caddy queued requests until its 768 MB cap and was OOM-killed repeatedly — Cloudflare
-showed **522** while Caddy restarted. Check with `sudo dmesg -T | grep "Killed process"` and Caddy's
-`dial tcp ...:3000: i/o timeout` errors. Done:
-- Caddyfile: `reverse_proxy frontend` fails fast (`dial_timeout 2s`, `lb_try_duration 5s`).
-- Cloudflare rate limiting rule (the free plan's only one) **"Flood guard: pages + login"**: per IP,
-  >40 requests/10 s on `/api/auth/*` or any path outside `/api/*`, `/_next/*`, `/assets/*` → block 10 s.
-  It replaced the old `/api/auth/*`-only 20/10 s rule. Spread-out botnets stay under it.
-- Cloudflare custom rule **"EMERGENCY flood: challenge pages"**: Managed Challenge on every path outside
-  `/api/*`. **Turn it on during an attack** (Security rules → ⋯ → Enable) instead of "Under Attack"
-  mode — BOG's callbacks live under `/api/` and keep working. Turn it off when the flood stops.
+A botnet (mostly ID/BR/IN/BD/US/MX, ~8 M requests on `/`, peaks ~1,500 req/s) looked like Chrome. Next.js
+saturated, Caddy queued requests until its memory cap and was OOM-killed repeatedly — Cloudflare shows
+**522** while Caddy restarts. Signs: `sudo dmesg -T | grep "Killed process"`, Caddy errors
+`dial tcp ...:3000: i/o timeout`, Cloudflare Analytics → top path `/` in the millions.
 
+Server side (done):
+- **IPv6 bypass closed.** The web ports were also published on the VPS's IPv6 address, which the
+  IPv4-only Cloudflare lockdown (`web-connlimit.sh`) doesn't cover, so part of the flood hit the origin
+  directly (it shows in Caddy logs as `client_ip` `172.28.0.1`, docker-proxy's address). Compose now
+  publishes `0.0.0.0:80/443` only, and ufw allows 80/443 for IPv4 only. Cloudflare reaches the origin
+  over IPv4 (A record only) — **never add an AAAA record for `@`/`www`, and keep the ports IPv4-only.**
+- Caddyfile: `reverse_proxy frontend` fails fast (`dial_timeout 2s`, `lb_try_duration 5s`).
+- Caddy `mem_limit` 768m → 1536m.
+
+Cloudflare (Security → Security rules; free plan: 5 custom rules, 1 rate limit):
+| Rule | Action | Normally |
+|---|---|---|
+| EMERGENCY flood: challenge pages — every path except `/api/*`, `/_next/static/*`, `/assets/*`, known bots | Managed Challenge | **off**; on during an attack (on since 2026-11-28 14:20) |
+| Challenge pages outside Georgia — same paths, `ip.src.country ne "GE"` | Managed Challenge | off; the lighter step-down after an attack |
+| EMERGENCY API flood — `/api/*` except both BOG callbacks, `/api/health`, `/api/uploads/*` | Managed Challenge | off; only if `/api` itself is flooded (XHRs fail once a visitor's 30-min challenge pass expires) |
+| Block scanners, exploit probes and scripted clients — `.php`, `/wp-`, `/.env`, `/.git`, `/.aws`, `phpmyadmin`, `/cgi-bin`, `/vendor/`, odd HTTP methods; empty/curl/python/Go/Java/okhttp/axios/HeadlessChrome UAs on non-`/api` paths | Block | on |
+| Rate limit "Flood guard: pages + login" — `/api/auth/*` or any path outside `/api/*`, `/_next/*`, `/assets/*`; per IP >40 / 10 s | Block 10 s | on (replaced the `/api/auth/*`-only 20/10 s rule) |
+
+Never use "Under Attack" mode or Bot Fight Mode: both challenge BOG's server-to-server callbacks under
+`/api/`, so top-ups/subscriptions would stop being credited. Cloudflare's network-layer, SSL/TLS and HTTP
+DDoS managed rulesets are on by default (Security → DDoS protection); volumetric floods at the bare IP
+are OVH's anti-DDoS. The origin IP stays public through `mail.wavehubx.com` / SPF (mail can't be proxied);
+80/443 only accept Cloudflare, so that only matters for raw network floods.
