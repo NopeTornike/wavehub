@@ -410,7 +410,25 @@ crontab -e
 15 3 * * * cd /opt/wavehub && ./scripts/backup.sh >> /var/log/wavehub-backup.log 2>&1
 ```
 
-**Off-server copy** — backups on the same disk don't survive losing the server. Pick one, e.g.:
+Uploads archives are full copies of the uploads volume (1.5 GB each on 2026-11-28, against ~1 MB per
+database dump; 21 of them filled 26 GB of the 75 GB disk), so `UPLOADS_KEEP_DAYS` can keep them for
+fewer days than the dumps, e.g. `UPLOADS_KEEP_DAYS=3 sh scripts/backup.sh` in the cron line.
+
+**Off-server copy: OVH Automated backup (production, checked 2026-11-28).** The OVH service
+`vps-45aac0e3.vps.ovh.net-storage` is the VPS's **Automated backup, Standard**: OVH images the whole
+VPS every day at **14:00 UTC** and keeps **one restore point** (the latest), outside the VPS's own
+disk. Because it is the whole disk, it also carries `/opt/wavehub/backups` (14 days of dumps), `.env`
+and the Docker volumes. OVH Manager is the **US** one: `https://manager.us.ovhcloud.com` → Bare Metal
+Cloud → Virtual private servers → the VPS → **Automated backup** tab (restore points, ⋯ menu).
+- **Get files back** (a lost dump, one upload): ⋯ on the restore point → *Mounting* makes that
+  backup's files reachable from the VPS without touching the running system (follow OVH's VPS
+  automated-backup guide for where they appear); copy what you need, then unmount it.
+- **Server lost or broken**: ⋯ → *Restoration* replaces the whole VPS with that image (everything since
+  then is lost — take a fresh `scripts/backup.sh` first if the server still runs).
+- **The gap**: one restore point means a problem noticed more than a day later is already in the
+  only OVH copy. The dumps inside it still go back 14 days, but nothing survives that deleted them too.
+  *Premium* (OVH's "Order Premium automated backup" on that tab) keeps 7 restore points; an
+  independent copy elsewhere (no shared credentials with this server) would be the next step:
 
 ```bash
 # rsync to another host (add to the same cron entry, after backup.sh)
@@ -418,8 +436,6 @@ rsync -a --delete /opt/wavehub/backups/ backupuser@other-host:/srv/wavehub-backu
 # or rclone to any S3-compatible bucket
 rclone sync /opt/wavehub/backups remote:wavehub-backups
 ```
-
-Your VPS provider's disk snapshots are a useful extra layer, not a substitute.
 
 **Restore** (destructive; practise it on a scratch server):
 

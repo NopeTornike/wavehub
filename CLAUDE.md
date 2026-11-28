@@ -400,8 +400,10 @@ runbook is `docs/DEPLOY.md`, every env var is in `/.env.production.example`, the
 - Root `.dockerignore` excludes `node_modules`, build output, `.git`, `.env*`, `backend/uploads` — this
   matters because a root-context `COPY . .` would otherwise overwrite the image's Linux-native
   `node_modules` (bcrypt, Next/SWC) with the host's.
-- Scripts: `scripts/backup.sh` (pg_dump + uploads tarball, retention, integrity check) and
-  `scripts/restore-db.sh`. Reverse-proxy config: `deploy/Caddyfile`.
+- Scripts: `scripts/backup.sh` (pg_dump + uploads tarball, retention — `UPLOADS_KEEP_DAYS` separately,
+  integrity check) and `scripts/restore-db.sh`. **Off-server copy = OVH Automated backup** (the
+  `…-storage` service: whole VPS imaged daily at 14:00 UTC, one restore point, `./backups` included;
+  US manager) — `docs/DEPLOY.md` §7. Reverse-proxy config: `deploy/Caddyfile`.
 - **DDoS (2026-11-28):** Cloudflare custom rules + one rate limit, the site behind a **Cloudflare Tunnel**
   with no web port open (before that: ports IPv4-only — an IPv6 listener had bypassed Cloudflare),
   DNSSEC + CAA, Caddy fail-fast to the frontend and a 1.5 GB cap, Caddy
