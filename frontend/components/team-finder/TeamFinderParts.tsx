@@ -84,11 +84,11 @@ export function QuickStats({ stats }: { stats: TeamFinderStats | null }) {
     { icon: 'search', label: 'ეძებს გუნდს', value: stats.activePlayers },
     { icon: 'shieldCheck', label: 'FACEIT-ით შემოწმებული', value: stats.verifiedPlayers },
     { icon: 'users', label: 'შექმნილი გუნდი', value: stats.teamsCreated },
-    { icon: 'target', label: 'გუნდი ეძებს წევრებს', value: stats.recruitingTeams },
+    { icon: 'target', label: 'ეძებს წევრებს', value: stats.recruitingTeams },
     { icon: 'checkCircle', label: 'სრული გუნდი (5/5)', value: stats.completeTeams },
     { icon: 'crosshair', label: 'მოთამაშე გუნდში', value: stats.playersInTeams },
-    { icon: 'flag', label: 'ღია მოწვევა / მოთხოვნა', value: stats.pendingInvites },
-    { icon: 'trophy', label: 'ტურნირზე დარეგისტრირებული გუნდი', value: stats.registeredInTournaments },
+    { icon: 'flag', label: 'ღია მოწვევა', value: stats.pendingInvites },
+    { icon: 'trophy', label: 'გუნდი ტურნირში', value: stats.registeredInTournaments },
   ]
   return (
     <section className="tf-card tf-stats">
