@@ -26129,3 +26129,10 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .tf-stats .tf-stats-grid li svg { justify-self: center; width: 30px; height: 30px; padding: 6px; border-radius: 9px; background: rgba(194, 91, 255, .14); }
 .tf-stats .tf-stats-grid li b { font-size: 24px; font-weight: 800; }
 .tf-stats .tf-stats-grid li span { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 1280px) { .tf-stats .tf-stats-grid li:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; grid-template-columns: auto auto auto; justify-content: center; align-items: center; column-gap: 10px; } }
+/* Leaderboards: explicit tracks — with auto-fit, the full-width "Full ranking" link kept every empty
+   300px track alive, so the two lists only filled two thirds of the row. */
+.hl-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hl-cols:not(:has(> div + div)) { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 620px) { .hl-cols { grid-template-columns: minmax(0, 1fr); } }
+.home-how-section .how-eyebrow { justify-content: flex-start; }
