@@ -648,7 +648,9 @@ the cached page, and the per-IP rate limit still applies to it (challenge passag
 
 Cache Rule **"Cache public API data (flood shield)"** (2026-11-28, so page changes stay fast during an
 attack): `wavehubx.com` GET/HEAD under `/api/` except `/api/uploads/*` → eligible for cache, edge TTL
-from the origin header, **bypass when there is none**, 5xx never stored, browsers respect the origin,
+from the origin header, **bypass when there is none**, **Browser TTL = Respect origin TTL** (without it
+the zone's 4 h Browser Cache TTL rewrote `max-age=0` to `max-age=14400`, letting browsers keep a list
+for 4 h — the frontend also fetches with `cache: 'no-cache'` since then),
 **query string kept** (listing filters and pages differ by it). Only routes marked `@EdgeCache` in the
 backend send `Cache-Control: public, max-age=0, s-maxage=15|60, stale-while-revalidate, stale-if-error=3600`
 (`backend/src/common/edge-cache.ts`: listings browse, banners, `stats/*`, tournaments browse/leaderboard/

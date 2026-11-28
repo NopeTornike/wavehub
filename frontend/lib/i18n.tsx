@@ -69,7 +69,8 @@ function applyOverrides(map: Record<string, { en?: string; ka?: string }>) {
 
 export async function loadTranslationOverrides(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/translations`, { credentials: 'omit' })
+    // no-cache: always revalidate with the edge (see lib/api.ts send()).
+    const res = await fetch(`${API_URL}/translations`, { credentials: 'omit', cache: 'no-cache' })
     if (!res.ok) return false
     const map = (await res.json()) as Record<string, { en?: string; ka?: string }>
     if (!map || typeof map !== 'object') return false

@@ -365,6 +365,12 @@ async function send(path: string, init: RequestInit): Promise<unknown> {
   let res: Response
   try {
     res = await fetch(`${API_URL}${path}`, {
+      // Never answer an API call from the browser's own cache without asking the network first.
+      // Public lists are cached at Cloudflare's edge (backend `@EdgeCache`), so revalidating is a
+      // ~30 ms edge round trip, not an origin hit. Cloudflare's zone "Browser Cache TTL" (4 h) once
+      // rewrote those responses to max-age=14400 (2026-11-28) — this keeps any such header from
+      // freezing a list in someone's browser.
+      cache: 'no-cache',
       ...init,
       // Required so the backend's httpOnly session cookie is sent/received cross-origin during
       // local dev (frontend on :3000, backend on :4000) and in any deployment where they're on

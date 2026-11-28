@@ -537,7 +537,11 @@ scope for the UI pivot. Revisit only if bulk purchase becomes a real product dec
   `fetch()` per page — it centralizes the base URL, `credentials: 'include'` (required for the
   httpOnly session cookie to work cross-origin), and error unwrapping (`ApiError`). Both JSON
   (`request`) and multipart (`upload`) calls share one `send()` so network failures become
-  `ApiError(status 0)`. **Error text**: Nest built-in exceptions put the human message in
+  `ApiError(status 0)`. `send()` fetches with `cache: 'no-cache'` (as does `lib/i18n.tsx`'s
+  translations load): the browser always revalidates, never answers from its own cache — public
+  lists are edge-cached at Cloudflare (backend `@EdgeCache`), so that's a ~30 ms edge round trip,
+  and a CDN rewriting `max-age` (Cloudflare's 4 h Browser Cache TTL did, 2026-11-28) can't freeze
+  a list in a browser. **Error text**: Nest built-in exceptions put the human message in
   `message` (and only the status name in `error`), the app's own `HttpException({ok:false,error})`
   bodies have only `error` — `send()` prefers `message`, then `error` (reading `error` first, as this
   file used to, turned every Nest error into a bare "Forbidden"/"Bad Request"). **Every page's catch
