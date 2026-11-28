@@ -605,3 +605,17 @@ DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter`
   — 80/443 then accept only Cloudflare, so nobody can bypass it via the IP. Undo: delete the file and
   restart the service. Re-check the Cloudflare ranges (cloudflare.com/ips) yearly in both
   `deploy/Caddyfile` and `deploy/host/web-connlimit.sh`.
+
+### HTTP flood, 2026-11-28 (Cloudflare 522)
+A botnet (mostly ID/BR/IN/BD/US/MX, ~1,500 req/s, all on `/`) came through Cloudflare looking like Chrome.
+Next.js saturated, Caddy queued requests until its 768 MB cap and was OOM-killed repeatedly — Cloudflare
+showed **522** while Caddy restarted. Check with `sudo dmesg -T | grep "Killed process"` and Caddy's
+`dial tcp ...:3000: i/o timeout` errors. Done:
+- Caddyfile: `reverse_proxy frontend` fails fast (`dial_timeout 2s`, `lb_try_duration 5s`).
+- Cloudflare rate limiting rule (the free plan's only one) **"Flood guard: pages + login"**: per IP,
+  >40 requests/10 s on `/api/auth/*` or any path outside `/api/*`, `/_next/*`, `/assets/*` → block 10 s.
+  It replaced the old `/api/auth/*`-only 20/10 s rule. Spread-out botnets stay under it.
+- Cloudflare custom rule **"EMERGENCY flood: challenge pages"**: Managed Challenge on every path outside
+  `/api/*`. **Turn it on during an attack** (Security rules → ⋯ → Enable) instead of "Under Attack"
+  mode — BOG's callbacks live under `/api/` and keep working. Turn it off when the flood stops.
+
