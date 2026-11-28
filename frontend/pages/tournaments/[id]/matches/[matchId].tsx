@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { MatchPlayerStat, MatchTeamStats, PublicTournamentMatch, PublicTournamentSummary, TournamentTeamRef } from '@wavehub/shared-types'
 import Layout from '../../../../components/Layout'
 import { api, errorMessage } from '../../../../lib/api'
@@ -48,13 +48,25 @@ function PlayerName({ p }: { p: MatchPlayerStat }) {
   )
 }
 
-function TeamTable({ team, stats, side }: { team: TournamentTeamRef | null; stats: MatchTeamStats | null; side: 'a' | 'b' }) {
+function TeamTable({ team, stats, side, result, captain }: { team: TournamentTeamRef | null; stats: MatchTeamStats | null; side: 'a' | 'b'; result: 'won' | 'lost' | null; captain: string | null }) {
   const t = totals(stats)
   return (
-    <section className={`wt-panel wt-team-stats side-${side}`}>
+    <section className={`wt-panel wt-team-stats side-${side}${result ? ` is-${result}` : ''}`}>
       <header>
-        <TeamMark team={team} />
-        <h2>{team?.name ?? 'TBD'}</h2>
+        <TeamMark team={team} className="lg" />
+        <span className="wt-team-head">
+          <h2>{team?.name ?? 'TBD'}</h2>
+          {(captain || result) && (
+            <small>
+              {captain && (
+                <span className="wt-captain">
+                  <span aria-hidden="true">♛</span> კაპიტანი: @{captain}
+                </span>
+              )}
+              {result && <em className={`wt-result ${result}`}>{result === 'won' ? 'WINNER' : 'DEFEATED'}</em>}
+            </small>
+          )}
+        </span>
         {stats?.coach && (
           <div className="wt-coach">
             <small>ქოუჩი</small>
@@ -68,14 +80,16 @@ function TeamTable({ team, stats, side }: { team: TournamentTeamRef | null; stat
       ) : (
         <div className="wt-stat-table" role="table">
           <div className="wt-stat-row head" role="row">
+            <span>#</span>
             <span>მოთამაშე</span>
             <span>Kills</span>
             <span>K/D</span>
             <span>Damage</span>
             <span>Rating</span>
           </div>
-          {stats.players.map((p) => (
+          {stats.players.map((p, i) => (
             <div key={p.name} className={`wt-stat-row${p.mvp ? ' mvp' : ''}`} role="row">
+              <span className="wt-rank">{i + 1}</span>
               <span className="wt-player">
                 <PlayerFace p={p} />
                 <span>
@@ -92,6 +106,7 @@ function TeamTable({ team, stats, side }: { team: TournamentTeamRef | null; stat
             </div>
           ))}
           <div className="wt-stat-row total" role="row">
+            <span />
             <span>TEAM TOTAL</span>
             <span>{num(t.kills)}</span>
             <span>{num(t.kd, 2)}</span>
@@ -104,12 +119,52 @@ function TeamTable({ team, stats, side }: { team: TournamentTeamRef | null; stat
   )
 }
 
+// TEAM TOTAL under each panel with VS between them (owner round 10 target): the team's recorded
+// kills, and a bar for its share of both teams' kills.
+function TotalsStrip({ a, b }: { a: MatchTeamStats | null; b: MatchTeamStats | null }) {
+  const ka = totals(a).kills
+  const kb = totals(b).kills
+  if (ka === null && kb === null) return null
+  const sum = (ka ?? 0) + (kb ?? 0)
+  const share = (k: number | null) => (sum > 0 ? ((k ?? 0) / sum) * 100 : 0)
+  return (
+    <div className="wt-totals-strip">
+      {(
+        [
+          ['a', ka],
+          ['b', kb],
+        ] as const
+      ).map(([side, k], i) => (
+        <Fragment key={side}>
+          {i === 1 && <span className="wt-vs" aria-hidden="true">VS</span>}
+          <div className={`wt-total-card side-${side}`}>
+            <span>TEAM TOTAL</span>
+            <b>{num(k)}</b>
+            <i>
+              <em style={{ width: `${share(k)}%` }} />
+            </i>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
 export default function MatchDetails() {
   const router = useRouter()
   const { id, matchId } = router.query as { id?: string; matchId?: string }
   const [match, setMatch] = useState<PublicTournamentMatch | null>(null)
   const [tournament, setTournament] = useState<PublicTournamentSummary | null>(null)
   const [error, setError] = useState('')
+  const [captains, setCaptains] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (!id) return
+    api
+      .listTournamentTeams(id)
+      .then((teams) => setCaptains(Object.fromEntries(teams.map((team) => [team.id, team.captainUsername]))))
+      .catch(() => setCaptains({}))
+  }, [id])
 
   useEffect(() => {
     if (!id || !matchId) return
@@ -136,6 +191,7 @@ export default function MatchDetails() {
   }
 
   const winner = matchWinner(match)
+  const captainOf = (team: TournamentTeamRef | null) => (team ? captains[team.id] ?? null : null)
   const br = tournament?.format === 'battle_royale'
   // Round-7/39: no score before the match starts.
   const started = match.status !== TournamentMatchStatus.Scheduled
@@ -251,10 +307,13 @@ export default function MatchDetails() {
         </section>
 
         {!br && (
-        <div className="wt-team-stats-grid">
-          <TeamTable team={match.teamA} stats={match.stats.a} side="a" />
-          <TeamTable team={match.teamB} stats={match.stats.b} side="b" />
-        </div>
+        <>
+          <div className="wt-team-stats-grid">
+            <TeamTable team={match.teamA} stats={match.stats.a} side="a" captain={captainOf(match.teamA)} result={winner === 'a' ? 'won' : winner === 'b' ? 'lost' : null} />
+            <TeamTable team={match.teamB} stats={match.stats.b} side="b" captain={captainOf(match.teamB)} result={winner === 'b' ? 'won' : winner === 'a' ? 'lost' : null} />
+          </div>
+          <TotalsStrip a={match.stats.a} b={match.stats.b} />
+        </>
         )}
 
         {lines.length > 0 && (

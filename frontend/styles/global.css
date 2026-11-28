@@ -25765,3 +25765,172 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .ld-seller-type.official { background: linear-gradient(135deg, rgba(214, 41, 220, 0.25), rgba(143, 69, 255, 0.25)); color: #f1d9ff; }
 .ld-seller-type svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .ld-seller > span { display: grid; min-width: 0; }
+
+/* ==========================================================================
+   Owner round 10 (2026-11-28) — visual pass.
+   ========================================================================== */
+/* Home: the rail's featured list duplicated the full-width one below 1251px (a later rule showed the
+   whole rail again). One list per width. */
+@media (max-width: 1250px) { .home-page .home-right-rail .home-featured-items { display: none; } }
+/* Leaderboards moved out of the rail to sit after Coaching + Tournaments. */
+.home-leaderboards-row { min-width: 0; padding: 0 clamp(14px, 2vw, 24px); margin: 4px 0 18px; }
+.home-leaderboards-row .hl-card { width: 100%; }
+
+/* Hero video: fill the banner's whole width and keep it compact so the services show below it.
+   A YouTube / Vimeo iframe can't object-fit, so it is sized to cover the box and centred (the
+   overflow is cropped top / bottom instead of black bars at the sides). */
+@media (min-width: 761px) {
+  .home-marketplace-cover.hero-video-banner, .home-marketplace-cover.hero-banner.is-video { aspect-ratio: 16 / 5.2; max-height: 400px; }
+}
+.home-marketplace-cover.hero-video-banner { container-type: size; }
+.hero-video-banner iframe.hero-banner-video { position: absolute; top: 50%; left: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); transform: translate(-50%, -50%); object-fit: initial; }
+.hero-video-banner video.hero-banner-video { position: absolute; inset: 0; }
+
+/* Product page (owner round 10): the description used half the width (a 2-column grid with one card),
+   the gallery photo took a whole screen, so the description and the buy box sat far below the fold. */
+#detailOverview.detail-info-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .detail-hero-image { min-height: clamp(280px, 30vw, 430px); }
+}
+.rich-text { display: grid; gap: 10px; color: #d3d8e4; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+.rich-text > * { margin: 0; }
+.rich-text h3 { margin-top: 6px; color: #fff; font-size: 16.5px; font-weight: 800; line-height: 1.35; }
+.rich-text h3:first-child { margin-top: 0; }
+.rich-text ul { display: grid; gap: 5px; padding: 0; list-style: none; }
+.rich-text li { position: relative; padding-left: 16px; }
+.rich-text li::before { content: ''; position: absolute; left: 2px; top: .68em; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, var(--pink), var(--violet)); }
+.rich-text strong { color: #fff; }
+@media (max-width: 560px) { .rich-text { font-size: 14px; } .rich-text h3 { font-size: 15.5px; } }
+
+/* BOG top-up (owner round 10: "the pay button and its secure box look bad"): one clean row — label,
+   the bank's white logo tag, arrow — and a compact note whose size no page rule can inflate. */
+.bog-topup .bog-topup-button { justify-content: space-between; gap: 10px; min-height: 54px; padding: 0 14px 0 18px; border-radius: 12px; font-size: 16px; line-height: 1; }
+.bog-topup .bog-topup-button .bog-checkout-brand { flex: 1 1 auto; justify-content: flex-start; gap: 12px; }
+.bog-topup .bog-topup-button .bog-checkout-brand > span { font-size: 16px; font-weight: 800; letter-spacing: .01em; }
+.bog-topup .bog-topup-button .bog-checkout-brand img { width: auto; max-width: 128px; height: 20px; padding: 5px 10px; border-radius: 8px; background: #fff; object-fit: contain; }
+.bog-topup .bog-topup-button b { margin-left: 0; font-size: 20px; }
+.bog-topup .bog-topup-note { align-items: flex-start; gap: 9px; padding: 10px 12px; border-color: rgba(255, 122, 51, .4); border-radius: 12px; }
+.bog-topup .bog-topup-note span, .bog-topup .bog-topup-note { font-size: 12.5px !important; line-height: 1.45 !important; font-weight: 500; }
+.bog-topup .bog-topup-note svg { flex-basis: 20px; width: 20px; height: 20px; margin-top: 1px; }
+@media (max-width: 380px) { .bog-topup .bog-topup-button .bog-checkout-brand img { max-width: 104px; height: 18px; padding: 4px 8px; } .bog-topup .bog-topup-button .bog-checkout-brand > span { font-size: 15px; } }
+/* The "pay with" strip under the Buy button: the bank tag the same size as the wallet line. */
+.ld-paywith-bog img { width: auto; max-width: 120px; height: 18px; padding: 4px 9px; border-radius: 7px; background: #fff; object-fit: contain; }
+.home-steam-section[hidden] { display: none !important; }
+
+/* Tournament "About" (owner round 10: "the description is very thin and small — make it bigger and
+   give it nice card shapes"). Each titled part is its own card; Markdown is rendered, not shown. */
+@media (min-width: 801px) { .prejoin-page .prejoin-grid { grid-template-columns: minmax(0, .78fr) minmax(0, 1.5fr) minmax(0, .78fr); } }
+.prejoin-about h2 { font-size: 15px !important; letter-spacing: .04em; }
+.prejoin-about-body .rich-text { font-size: 15.5px; line-height: 1.7; color: #dfe3ec; }
+.rich-cards { gap: 12px; }
+.rich-cards .rt-card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid rgba(160, 120, 255, .2); border-radius: 14px; background: linear-gradient(150deg, rgba(143, 69, 255, .09), rgba(255, 47, 143, .04) 60%, rgba(8, 12, 24, .6)); }
+.rich-cards .rt-card > * { margin: 0; }
+.rich-cards .rt-card h3 { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 16.5px; }
+.rich-cards .rt-card:first-child:not(:has(h3)) { border-color: rgba(255, 47, 143, .28); }
+@media (max-width: 560px) { .prejoin-about-body .rich-text { font-size: 14.5px; } .rich-cards .rt-card { padding: 12px 13px; } }
+.wt-link-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.wt-link-cards .wt-matches-card { margin: 0 !important; width: auto; min-height: 76px; border-radius: 14px; }
+.wt-link-cards .wt-matches-card:nth-child(2):not(:last-child) { border-color: rgba(255, 79, 216, .55); background: linear-gradient(135deg, rgba(255, 47, 143, .16), rgba(143, 69, 255, .12)); }
+@media (max-width: 620px) { .wt-link-cards { grid-template-columns: 1fr; gap: 10px; } }
+
+/* Owner round 10: match results bigger — two team panels with a VS badge between them, a # column,
+   WINNER / DEFEATED under the team name, and a TEAM TOTAL face-off with A-vs-B bars. */
+.wt-vs { align-self: center; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: radial-gradient(circle at 30% 25%, #ff4fa8, #7b2ff7); box-shadow: 0 0 24px rgba(197, 70, 255, .45); color: #fff; font-size: 17px; font-weight: 900; letter-spacing: .04em; }
+.wt-team-stats > header { padding: 18px 20px; }
+.wt-team-stats > header .wt-team-head { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.wt-team-stats > header .wt-team-head h2 { font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+.wt-team-stats > header .wt-team-head small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #a9b0c2; font-size: 13px; }
+.wt-result { border-radius: 6px; padding: 2px 8px; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.wt-result.won { background: rgba(34, 197, 94, .16); color: #4ade80; }
+.wt-result.lost { background: rgba(239, 68, 68, .14); color: #f87171; }
+.wt-team-stats.is-won { border-color: rgba(74, 222, 128, .35); }
+.wt-team-stats .wt-stat-row { grid-template-columns: 28px minmax(140px, 1.6fr) repeat(4, minmax(56px, .7fr)) !important; font-size: 16px; min-height: 60px; }
+.wt-team-stats .wt-stat-row.head { font-size: 12.5px; min-height: 42px; }
+.wt-team-stats .wt-stat-row .wt-rank { color: #7f879c; font-weight: 800; text-align: left !important; }
+.wt-team-stats .wt-stat-row .wt-player strong { font-size: 16px; }
+.wt-team-stats > header .wt-team-mark.lg { border-radius: 12px; }
+.wt-captain { display: inline-flex; align-items: center; gap: 5px; }
+.wt-captain > span { color: #f5c542; }
+.wt-totals-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.wt-total-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; border: 1px solid rgba(120, 130, 170, .22); border-radius: 12px; background: linear-gradient(160deg, rgba(22, 16, 46, .95), rgba(8, 10, 22, .98)); padding: 16px 20px; }
+.wt-total-card.side-a { border-color: rgba(213, 107, 255, .35); }
+.wt-total-card.side-b { border-color: rgba(74, 163, 255, .35); }
+.wt-total-card > span { color: #d9dcea; font-size: 13px; font-weight: 800; letter-spacing: .06em; }
+.wt-total-card > b { font-size: 26px; font-weight: 900; }
+.wt-total-card.side-a > b { color: #d56bff; }
+.wt-total-card.side-b > b { color: #4aa3ff; }
+.wt-total-card > i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.wt-total-card > i > em { display: block; height: 100%; border-radius: inherit; }
+.wt-total-card.side-a > i > em { background: linear-gradient(90deg, #7b2ff7, #d56bff); }
+.wt-total-card.side-b > i > em { background: linear-gradient(90deg, #2563eb, #4aa3ff); }
+@media (max-width: 560px) {
+  .wt-totals-strip { gap: 8px; }
+  .wt-vs { width: 40px; height: 40px; font-size: 13px; }
+  .wt-total-card { padding: 12px; gap: 8px; }
+  .wt-total-card > span { font-size: 10.5px; }
+  .wt-total-card > b { font-size: 20px; }
+}
+@media (max-width: 560px) {
+  .wt-team-stats .wt-stat-row { grid-template-columns: 18px minmax(0, 1.5fr) repeat(4, minmax(32px, .5fr)) !important; font-size: 13px; min-height: 48px; }
+  .wt-team-stats .wt-stat-row.head { font-size: 10px; }
+  .wt-team-stats .wt-stat-row .wt-player strong { font-size: 13px; }
+  .wt-team-stats > header .wt-team-head h2 { font-size: 19px; }
+}
+
+/* Owner round 10: registered teams table like the target — readable sizes (the prototype's 9px
+   labels), bigger member photos, a check/clock in the status chip and a square arrow button. */
+@media (min-width: 1001px) {
+  .team-table-head, .team-row { grid-template-columns: 54px minmax(220px, 1.1fr) minmax(0, 2fr) 120px 140px 64px; }
+}
+@media (min-width: 761px) {
+  .team-table-head { min-height: 38px; font-size: 11.5px; letter-spacing: .04em; }
+  .team-row { min-height: 92px; }
+  .team-row .team-number { font-size: 15px; }
+  .team-row .team-name strong { font-size: 17px; }
+  .team-row .team-name b { font-size: 13px; }
+  .team-row .team-name small, .team-row .team-size small { font-size: 12px; }
+  .team-row .team-members i { width: 38px; height: 38px; font-size: 14px; }
+  .team-row .team-members small { font-size: 11px; }
+  .team-row .team-size strong { font-size: 18px; }
+  .team-row .team-state { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 110px; padding: 8px 10px !important; border-radius: 8px !important; font-size: 11.5px !important; }
+  .team-row a.team-view.is-arrow { width: 40px; min-height: 40px; border-radius: 9px; font-size: 18px; }
+}
+
+/* Owner round 10: the phone EN / ქა pill — both halves the same width (they were content-sized,
+   so "EN" came out wider than "ქა"). */
+@media (max-width: 620px) {
+  .language-switcher-header .language-switcher-options button { flex: 0 0 34px !important; width: 34px !important; min-width: 34px !important; padding: 0 !important; justify-content: center !important; }
+}
+
+/* Owner round 10: the floating marketplace cart button. Its pieces sat at different heights (the
+   total rode up to the top edge, the label drifted away from its icon). One centred row at every
+   width: icon + label, then the total, then the count; hidden while the cart is empty everywhere
+   (the topbar already shows the count). */
+.marketplace-cart-footer.is-empty { display: none !important; }
+.marketplace-cart-footer .marketplace-cart-button { display: flex !important; align-items: center !important; gap: 12px !important; min-height: 52px; padding: 8px 10px 8px 16px !important; border-radius: 14px; }
+.marketplace-cart-footer .marketplace-cart-button span { flex: 1 1 auto; display: inline-flex !important; align-items: center !important; justify-content: flex-start !important; gap: 9px !important; margin: 0 !important; font-size: 14px; line-height: 1; }
+.marketplace-cart-footer .marketplace-cart-button span .cart-icon-image { width: 22px !important; height: 22px !important; margin: 0 !important; flex: 0 0 auto; }
+.marketplace-cart-footer .marketplace-cart-button small { order: 1; flex: 0 0 auto; position: static !important; margin: 0 !important; align-self: center !important; color: #fff; font-size: 14px; font-weight: 900; line-height: 1; }
+.marketplace-cart-footer .marketplace-cart-button strong { order: 2; flex: 0 0 auto; position: static !important; margin: 0 !important; width: 32px; height: 32px; min-width: 32px; min-height: 32px; display: grid; place-items: center; grid-row: auto; grid-column: auto; line-height: 1; }
+@media (min-width: 761px) { .marketplace-cart-footer { width: 280px; } }
+
+/* Owner round 10: home leaderboards — a bigger Tournaments | Marketplace switch, and the card's
+   empty space filled with the main sections. */
+.hl-tabs { padding: 4px; border-radius: 12px; gap: 6px; }
+.hl-tabs button { min-height: 44px; border-radius: 9px; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+.hl-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.hl-links a { position: relative; display: grid; gap: 3px; min-height: 58px; align-content: center; padding: 10px 30px 10px 14px; border: 1px solid rgba(194, 91, 255, .22); border-radius: 11px; background: linear-gradient(160deg, rgba(123, 47, 247, .12), rgba(255, 79, 168, .05)); color: #fff; text-decoration: none; transition: border-color .15s, background .15s; }
+.hl-links a:hover, .hl-links a:focus-visible { border-color: rgba(255, 79, 216, .6); background: linear-gradient(160deg, rgba(123, 47, 247, .24), rgba(255, 79, 168, .1)); outline: none; }
+.hl-links strong { font-size: 14px; font-weight: 800; }
+.hl-links small { color: #a9b2c9; font-size: 12px; line-height: 1.3; }
+.hl-links a > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #ff6fd0; font-size: 20px; }
+@media (max-width: 560px) {
+  .hl-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hl-links a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .hl-tabs button { min-height: 40px; font-size: 14px; }
+}
+
+/* Owner round 10: a photo-only banner (e.g. the EASY10 promo art) in its own shape — whole art,
+   no crop, at most 380px tall and centred on wide screens. */
+.home-banner.is-shaped { aspect-ratio: var(--banner-ratio); min-height: 0; padding: 0; width: 100%; max-width: calc(380px * var(--banner-ratio)); margin-inline: auto; background-size: cover; }
+@media (max-width: 620px) { .home-banner.is-shaped { max-width: none; } }

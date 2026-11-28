@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { PublicBanner } from '@wavehub/shared-types'
 import { BannerPlacement } from '@wavehub/shared-types'
 import { api } from '../lib/api'
@@ -40,6 +40,18 @@ export default function HomeBanners({ placement = BannerPlacement.HomeStrip }: {
   const banners = useBanners(placement)
   const { index, current: b, setIndex, next, prev, paused, setPaused, count } = useBannerRotation(banners)
   const swipe = useSwipe(prev, next)
+  // A photo-only banner takes its photo's shape (owner round 10: the EASY10 art was cropped into a
+  // 190px strip). Measured once per image URL.
+  const [ratios, setRatios] = useState<Record<string, number>>({})
+  const photo = b && !b.videoUrl ? b.imageUrl : null
+  useEffect(() => {
+    if (!photo || ratios[photo]) return
+    const img = new Image()
+    img.onload = () => {
+      if (img.naturalWidth && img.naturalHeight) setRatios((r) => ({ ...r, [photo]: img.naturalWidth / img.naturalHeight }))
+    }
+    img.src = photo
+  }, [photo, ratios])
 
   if (!b) return null
   const internal = b.linkUrl?.startsWith('/')
@@ -49,15 +61,19 @@ export default function HomeBanners({ placement = BannerPlacement.HomeStrip }: {
   const wholeLink = b.linkUrl && !cta ? b.linkUrl : null
   const hasText = !!(b.title?.trim() || b.subtitle?.trim() || cta)
   const video = b.videoUrl
+  const ratio = !video && !hasText && photo ? ratios[photo] : undefined
 
   return (
     <section className={`home-banners${placement === BannerPlacement.HomeStrip ? '' : ' page-top-banners'}`} aria-label="აქციები და სიახლეები">
       <div
-        className={`home-banner${video ? ' is-video' : ''}${hasText ? ' has-text' : ''}`}
+        className={`home-banner${video ? ' is-video' : ''}${hasText ? ' has-text' : ''}${ratio ? ' is-shaped' : ''}`}
         style={
           video
             ? undefined
-            : { backgroundImage: hasText ? `linear-gradient(90deg, rgba(5, 4, 15, .82), rgba(5, 4, 15, .2) 70%), url("${b.imageUrl}")` : `url("${b.imageUrl}")` }
+            : {
+                backgroundImage: hasText ? `linear-gradient(90deg, rgba(5, 4, 15, .82), rgba(5, 4, 15, .2) 70%), url("${b.imageUrl}")` : `url("${b.imageUrl}")`,
+                ...(ratio ? ({ '--banner-ratio': String(ratio) } as CSSProperties) : {}),
+              }
         }
         {...swipe}
       >

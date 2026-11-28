@@ -5,6 +5,7 @@ import type { MyReviewLikes, OrderQuote, PublicListingDetail, PublicReview } fro
 import { AdminRole, ListingType, SELLER_TYPE_LABELS, SellerType } from '@wavehub/shared-types'
 import Layout from '../../components/Layout'
 import PurchaseConfirmModal from '../../components/PurchaseConfirmModal'
+import RichText, { stripMarkdown } from '../../components/RichText'
 import SteamGameDetail from '../../components/SteamGameDetail'
 import { accountStatusLabel, listingKind } from '../../components/ProductCard'
 import { api, errorMessage } from '../../lib/api'
@@ -242,7 +243,7 @@ export default function ListingDetail() {
   const discount = compareAt && price !== null ? Math.round((1 - price / compareAt) * 100) : 0
   // The top shows a short description; the full text is in the "Description" card below (owner:
   // "the description repeats twice").
-  const firstPara = listing.description.split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim()
+  const firstPara = stripMarkdown(listing.description).split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim()
   const shortDescription = firstPara.length > 180 ? `${firstPara.slice(0, 177).replace(/\s+\S*$/, '')}…` : firstPara
   // Seller facts for the score tiles: real numbers, never placeholders.
   const responseMinutes = listing.sellerResponseMinutes ?? null
@@ -390,9 +391,7 @@ export default function ListingDetail() {
               <section className="detail-tab-panel detail-info-grid" id="detailOverview">
                 <section className="detail-section detail-summary-card" aria-labelledby="detailInfoTitle">
                   <h2 id="detailInfoTitle">აღწერა</h2>
-                  <p id="detailLongDescription" style={{ whiteSpace: 'pre-line' }}>
-                    {listing.description}
-                  </p>
+                  <RichText text={listing.description} className="detail-long-description" />
                 </section>
               </section>
 
@@ -663,55 +662,6 @@ export default function ListingDetail() {
                 </span>
               )}
             </div>
-            <div className="ld-stats" aria-label="Marketplace scores">
-              <div className="ld-stat ld-tone-green">
-                <span className="ld-stat-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M5.5 8h13l-1.1 11.2a1.5 1.5 0 0 1-1.5 1.3H8.1a1.5 1.5 0 0 1-1.5-1.3L5.5 8Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /><path d="m9.3 14 1.9 1.9 3.6-3.8" /></svg>
-                </span>
-                <div>
-                  <strong id="detailCompletedOrders">{listing.sellerCompletedOrders}</strong>
-                  <span>დასრულებული შეკვეთები</span>
-                  <small>{listing.ordersCount > 0 ? `ამ პროდუქტზე: ${listing.ordersCount}` : 'გამყიდველის ყველა'}</small>
-                </div>
-              </div>
-              <div className="ld-stat ld-tone-cyan">
-                <span className="ld-stat-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M13.2 2.8 5 13.4h6.1l-1.3 7.8 8.2-10.6h-6.1l1.3-7.8Z" /></svg>
-                </span>
-                <div>
-                  <strong id="detailResponseTime">{responseText ?? 'ახალი'}</strong>
-                  <span>პასუხის საშ. დრო</span>
-                  <small>{responseText ? 'გამყიდველის პასუხი' : 'ჯერ ცოტა მონაცემია'}</small>
-                </div>
-              </div>
-              <div className="ld-stat ld-tone-pink">
-                <span className="ld-stat-icon is-filled" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>
-                </span>
-                <div>
-                  <strong id="detailSideQualityScore">{favoriteCount}</strong>
-                  <span>რჩეულები</span>
-                  <small>შენახვა</small>
-                </div>
-              </div>
-              <div className="ld-stat ld-tone-amber">
-                <span className="ld-stat-icon is-filled" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z" /></svg>
-                </span>
-                <div>
-                  <strong id="detailSideSellerScore">{productRated ? rating!.toFixed(1) : sellerRating !== null && listing.seller.sellerRatingCount > 0 ? sellerRating.toFixed(1) : '—'}</strong>
-                  <span>{productRated || !(sellerRating !== null && listing.seller.sellerRatingCount > 0) ? 'პროდუქტის რეიტინგი' : 'გამყიდველის რეიტინგი'}</span>
-                  <small id="detailSideSellerScoreLabel">
-                    {productRated
-                      ? `${listing.ratingCount} შეფასება`
-                      : sellerRating !== null && listing.seller.sellerRatingCount > 0
-                        ? `${listing.seller.sellerRatingCount} შეფასება`
-                        : 'შეფასება ჯერ არ არის'}
-                  </small>
-                </div>
-              </div>
-            </div>
-
             {kind === 'key' && (
               <p className="note">
                 გასაღები ხელმისაწვდომი გახდება შეძენისთანავე. შესყიდვა საბოლოოა და არ ექვემდებარება გაუქმებას — პრობლემის შემთხვევაში მიმართეთ დავის განხილვას.
@@ -837,6 +787,56 @@ export default function ListingDetail() {
             <p className={`seller-status${status.kind ? ` ${status.kind}` : ''}`} id="buyStatus" aria-live="polite">
               {status.text}
             </p>
+            {/* Round 10 (owner): the buy box comes first; the seller's numbers follow it. */}
+            <div className="ld-stats" aria-label="Marketplace scores">
+              <div className="ld-stat ld-tone-green">
+                <span className="ld-stat-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M5.5 8h13l-1.1 11.2a1.5 1.5 0 0 1-1.5 1.3H8.1a1.5 1.5 0 0 1-1.5-1.3L5.5 8Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /><path d="m9.3 14 1.9 1.9 3.6-3.8" /></svg>
+                </span>
+                <div>
+                  <strong id="detailCompletedOrders">{listing.sellerCompletedOrders}</strong>
+                  <span>დასრულებული შეკვეთები</span>
+                  <small>{listing.ordersCount > 0 ? `ამ პროდუქტზე: ${listing.ordersCount}` : 'გამყიდველის ყველა'}</small>
+                </div>
+              </div>
+              <div className="ld-stat ld-tone-cyan">
+                <span className="ld-stat-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M13.2 2.8 5 13.4h6.1l-1.3 7.8 8.2-10.6h-6.1l1.3-7.8Z" /></svg>
+                </span>
+                <div>
+                  <strong id="detailResponseTime">{responseText ?? 'ახალი'}</strong>
+                  <span>პასუხის საშ. დრო</span>
+                  <small>{responseText ? 'გამყიდველის პასუხი' : 'ჯერ ცოტა მონაცემია'}</small>
+                </div>
+              </div>
+              <div className="ld-stat ld-tone-pink">
+                <span className="ld-stat-icon is-filled" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>
+                </span>
+                <div>
+                  <strong id="detailSideQualityScore">{favoriteCount}</strong>
+                  <span>რჩეულები</span>
+                  <small>შენახვა</small>
+                </div>
+              </div>
+              <div className="ld-stat ld-tone-amber">
+                <span className="ld-stat-icon is-filled" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z" /></svg>
+                </span>
+                <div>
+                  <strong id="detailSideSellerScore">{productRated ? rating!.toFixed(1) : sellerRating !== null && listing.seller.sellerRatingCount > 0 ? sellerRating.toFixed(1) : '—'}</strong>
+                  <span>{productRated || !(sellerRating !== null && listing.seller.sellerRatingCount > 0) ? 'პროდუქტის რეიტინგი' : 'გამყიდველის რეიტინგი'}</span>
+                  <small id="detailSideSellerScoreLabel">
+                    {productRated
+                      ? `${listing.ratingCount} შეფასება`
+                      : sellerRating !== null && listing.seller.sellerRatingCount > 0
+                        ? `${listing.seller.sellerRatingCount} შეფასება`
+                        : 'შეფასება ჯერ არ არის'}
+                  </small>
+                </div>
+              </div>
+            </div>
+
             <div className="detail-protection">
               <strong>WaveHubX-ის დაცვა</strong>
               <span>შეკვეთა დაცულია: თანხა გამყიდველს მხოლოდ თქვენი დადასტურების შემდეგ ერიცხება.</span>

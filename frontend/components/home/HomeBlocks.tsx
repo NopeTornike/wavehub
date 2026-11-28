@@ -162,6 +162,30 @@ export function HomeServiceCards() {
 
 // Image 17 right column: leaderboards with Tournaments / Marketplace tabs. Tournament rows are the
 // staff-entered ranking (hidden when staff hide it); marketplace rows are real sellers.
+// Owner round 10: the leaderboard card's spare space carries the main sections instead of
+// staying empty (Team Finder only while it is switched on).
+function QuickLinks() {
+  const features = useFeatures()
+  const links: Array<[href: string, label: string, sub: string]> = [
+    ['/marketplace', 'Marketplace', 'ანგარიშები, Skins, ნივთები'],
+    ['/tournaments', 'Tournaments', 'დარეგისტრირდი და იასპარეზე'],
+    ['/coaching', 'Coaching', 'ივარჯიშე Verified Coach-თან'],
+    ...(features?.teamFinder === false ? [] : ([['/team-finder', 'Team Finder', 'იპოვე CS2 გუნდი']] as Array<[string, string, string]>)),
+    ['/services', 'Individual Services', 'Rank Up, Coaching, Duo'],
+  ]
+  return (
+    <nav className="hl-links" aria-label="სექციები">
+      {links.map(([href, label, sub]) => (
+        <Link key={href} href={href}>
+          <strong data-i18n-keep="">{label}</strong>
+          <small>{sub}</small>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
 export function HomeLeaderboards() {
   const [tab, setTab] = useState<'tournaments' | 'marketplace'>('tournaments')
   const [tour, setTour] = useState<TournamentLeaderboard | null>(null)
@@ -242,6 +266,7 @@ export function HomeLeaderboards() {
           </Link>
         </div>
       ) : null}
+      <QuickLinks />
     </section>
   )
 }

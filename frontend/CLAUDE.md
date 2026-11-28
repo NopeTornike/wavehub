@@ -1640,3 +1640,27 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
   under review) with "under review", complete (bank ref required) and reject, plus a history tab.
   Admin → Users: "გამყიდველი / ვერიფიკაცია" panel (seller type, identity, DOB, consent history).
 - Product page shows the seller type chip (`.ld-seller-type`).
+
+## Round 10 visual pass (2026-11-28, owner screenshots)
+- **Home order**: Featured → Coaching → Tournament (the compact `FeaturedTournament` card with
+  `allHref="/tournaments"`) → Leaderboards (full-width `.home-leaderboards-row`) → banners → the rest.
+  The Steam block is hidden while there are no keys. The hero video fills the width at 16:5.2
+  (≤400px tall; iframe sized with container units).
+- **Leaderboards card**: bigger Tournaments | Marketplace switch; quick links to Marketplace,
+  Tournaments, Coaching, Team Finder (while on) and Individual Services fill its spare space.
+- **`components/RichText.tsx`**: safe markdown (### headings, bold-title lines, lists, **bold**) as
+  React elements — product descriptions and the tournament About (`cards` = one card per heading).
+  `stripMarkdown()` for one-line previews. Never render raw `###` again.
+- **Product page**: description full width; stat tiles moved under the checkout so Buy is above
+  the fold; BOG top-up button/note re-laid out.
+- **Match details**: team panels with logo, name, captain (from `listTournamentTeams`) and
+  WINNER / DEFEATED, a # column, bigger rows; under them TEAM TOTAL kills cards with VS between.
+- **Teams table**: readable sizes, status chip with ✓/⏳, a square → button to the team's matches.
+- **Tournament page bottom**: `.wt-link-cards` like the hub welcome card's link cards.
+- **Photo-only banners** (`HomeBanners`) take the photo's own shape (`.is-shaped`, ≤380px tall,
+  centred) — the EASY10 promo art was cropped into a 190px strip.
+- **Floating marketplace cart**: one centred row (icon + label, total, count), hidden when empty.
+  **Phone EN / ქა pill**: both halves 34px.
+- **Stale client after a deploy** (`lib/build-check.ts`, in `_app`): every 5 minutes while visible
+  it compares the live `buildId` with the page's; when they differ the next in-app navigation is a
+  full page load — this is what showed "sometimes the old version".

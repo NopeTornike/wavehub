@@ -15,10 +15,10 @@ import { BannerVideo, useBannerRotation, useSwipe } from '../components/BannerSl
 import { useFavorites } from '../lib/favorites'
 import { gel } from '../lib/money'
 import { kaDayMonth } from '../lib/dates'
-import { tournamentPrimaryHref } from '../lib/tournaments'
 import MatchCountdownCard from '../components/tournaments/MatchCountdownCard'
+import FeaturedTournament from '../components/tournaments/FeaturedTournament'
 import RewardsCenterCard from '../components/rewards/RewardsCenterCard'
-import { EscrowCard, HomeLeaderboards, HomeServiceCards, JoinTournamentStrip, PlatformActivityCard, TournamentCountdown } from '../components/home/HomeBlocks'
+import { EscrowCard, HomeLeaderboards, HomeServiceCards, JoinTournamentStrip, PlatformActivityCard } from '../components/home/HomeBlocks'
 import { useFeatures } from '../lib/features'
 import { BannerPlacement } from '@wavehub/shared-types'
 
@@ -152,20 +152,8 @@ export default function Home() {
   const [featured, setFeatured] = useState<PublicListingSummary[] | null>(null)
   const [keys, setKeys] = useState<PublicListingSummary[]>([])
   const [coaches, setCoaches] = useState<PublicCoachSummary[]>([])
-  // Featured tournaments (owner 2026-10-24): up to three open / upcoming ones rotate every 6 seconds,
-  // swipe or dots switch them, each card links to its own tournament.
+  // Featured tournament card (round 10: the compact FeaturedTournament picks one).
   const [tournaments, setTournaments] = useState<PublicTournamentSummary[]>([])
-  const [tourIndex, setTourIndex] = useState(0)
-  const [tourHover, setTourHover] = useState(false)
-  const tournament = tournaments.length ? tournaments[tourIndex % tournaments.length] : null
-  const nextTour = useCallback(() => setTourIndex((i) => (tournaments.length ? (i + 1) % tournaments.length : 0)), [tournaments.length])
-  const prevTour = useCallback(() => setTourIndex((i) => (tournaments.length ? (i - 1 + tournaments.length) % tournaments.length : 0)), [tournaments.length])
-  const tourSwipe = useSwipe(prevTour, nextTour)
-  useEffect(() => {
-    if (tournaments.length < 2 || tourHover) return
-    const timer = window.setTimeout(nextTour, 6000)
-    return () => window.clearTimeout(timer)
-  }, [tournaments.length, tourHover, tourIndex, nextTour])
   const [howStep, setHowStep] = useState(0)
   const steamTrack = useRef<HTMLDivElement>(null)
   const coachTrack = useRef<HTMLDivElement>(null)
@@ -498,11 +486,46 @@ export default function Home() {
               ყველა ნივთის ნახვა <span aria-hidden="true">›</span>
             </Link>
           </section>
-          <HomeLeaderboards />
         </aside>
       </div>
 
-      <HomeBanners />
+      <section className="featured-items" id="mobileFeaturedItems" aria-labelledby="mobileFeaturedItemsTitle">
+        <header className="featured-items-heading">
+          <div className="featured-items-title">
+            <span className="featured-items-spark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M16 2.5 18.9 13l10.6 3-10.6 3L16 29.5 13.1 19 2.5 16l10.6-3L16 2.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m24.5 4 .9 3.1 3.1.9-3.1.9-.9 3.1-.9-3.1-3.1-.9 3.1-.9.9-3.1Z" fill="currentColor" /></svg>
+            </span>
+            <h2 id="mobileFeaturedItemsTitle">რჩეული ნივთები</h2>
+          </div>
+          <Link href="/marketplace">
+            ყველას ნახვა <span aria-hidden="true">→</span>
+          </Link>
+        </header>
+        <div className="featured-items-grid" id="mobileFeaturedItemsList">
+          {(featured ?? []).slice(0, 3).map((listing) => {
+            const image = listingImage(listing, listing.game?.slug)
+            return (
+              <article key={listing.id} className="featured-item-card">
+                <FeaturedHeart listingId={listing.id} className="featured-item-save" />
+                <Link href={`/listings/${listing.id}`}>
+                <span className="mobile-featured-product-image" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
+                  {image ? '' : (listing.game?.name ?? 'WH').slice(0, 2).toUpperCase()}
+                </span>
+                <strong>{listing.title}</strong>
+                <small>{typeLabel(listing)}</small>
+                <b>{listingPrice(listing)} GEL</b>
+                <span className="featured-item-action">
+                  დეტალების ნახვა <i aria-hidden="true">→</i>
+                </span>
+                </Link>
+              </article>
+            )
+          })}
+        </div>
+        <p className="featured-items-empty" id="mobileFeaturedItemsEmpty" hidden={!featured || featured.length > 0}>
+          ამ ეტაპზე Featured Item-ები არ არის.
+        </p>
+      </section>
 
       <section className="content-section home-competition-section" id="competition" aria-labelledby="competitionTitle">
         <header className="competition-heading">
@@ -641,113 +664,27 @@ export default function Home() {
             </p>
           </div>
 
-          <article className="competition-panel tournament-preview">
-            <header className="competition-panel-title">
-              <span className="competition-title-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48"><path d="M15 7h18v8c0 9-4 15-9 15s-9-6-9-15V7Zm0 5H7v4c0 7 4 10 10 10m16-14h8v4c0 7-4 10-10 10M24 30v7m-8 5h16m-12-5h8l2 5H18l2-5Z" /><path d="m24 12 1.5 3 3.5.5-2.5 2.5.6 3.5-3.1-1.7-3.1 1.7.6-3.5-2.5-2.5 3.5-.5 1.5-3Z" /></svg>
-              </span>
-              <div>
-                <h3>რჩეული ტურნირი</h3>
-                <p>ითამაშე. გაიმარჯვე. დატოვე კვალი.</p>
-              </div>
-              <Link className="competition-panel-all" href="/tournaments">
-                ყველას ნახვა <b aria-hidden="true">→</b>
-              </Link>
-            </header>
-
-            {tournament ? (
-              <div className="featured-tournament" {...tourSwipe} onMouseEnter={() => setTourHover(true)} onMouseLeave={() => setTourHover(false)} aria-roledescription="carousel">
-                <Link
-                  key={tournament.id}
-                  href={tournamentPrimaryHref(tournament)}
-                  aria-label={tournament.name}
-                  className={`tournament-cover tour-slide${tournament.coverImageUrl ? ' has-photo' : ''}`}
-                  data-title={tournament.coverImageUrl ? undefined : (() => {
-                    // The cover's big two-line title (the design's "WAVE / CUP") is the real name.
-                    const words = tournament.name.toUpperCase().split(/\s+/)
-                    const half = Math.ceil(words.length / 2)
-                    return `${words.slice(0, half).join(' ')}\n${words.slice(half).join(' ')}`.trim()
-                  })()}
-                  style={{
-                    backgroundImage: `linear-gradient(0deg, rgba(9, 1, 18, .62), rgba(9, 4, 25, .08)), url("${tournament.coverImageUrl ?? gameCover(slugById.get(tournament.gameId)) ?? '/assets/cs2-marketplace-cover.webp'}")`,
-                  }}
-                />
-                {tournaments.length > 1 && (
-                  <span className="tour-dots">
-                    {tournaments.map((t, i) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        aria-label={t.name}
-                        aria-current={i === tourIndex % tournaments.length}
-                        className={i === tourIndex % tournaments.length ? 'active' : undefined}
-                        onClick={() => setTourIndex(i)}
-                      />
-                    ))}
-                  </span>
-                )}
-                <div className="tournament-copy">
-                  <h4>{tournament.name}</h4>
-                  <p>
-                    <span className="featured-tournament-game">{tournament.gameName}</span>
-                    {[tournament.details?.format || (tournament.teamSize > 1 ? `${tournament.teamSize}v${tournament.teamSize}` : 'Solo'), tournament.details?.bracketType, tournament.details?.platform]
-                      .filter(Boolean)
-                      .map((fact) => (
-                        <span key={fact} className="featured-tournament-tag">
-                          {fact}
-                        </span>
-                      ))}
-                  </p>
-                  <dl>
-                    <div>
-                      <dt>
-                        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 7h18v8c0 9-4 15-9 15s-9-6-9-15V7Z" /><path d="M15 12H7v4c0 7 4 10 10 10m16-14h8v4c0 7-4 10-10 10M24 30v7m-8 5h16m-12-5h8l2 5H18l2-5Z" /><path d="m24 12 1.5 3 3.5.5-2.5 2.5.6 3.5-3.1-1.7-3.1 1.7.6-3.5-2.5-2.5 3.5-.5 1.5-3Z" /></svg>
-                        <span>საპრიზო ფონდი</span>
-                      </dt>
-                      <dd>{tournament.prize}</dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-24 24 24)"><path d="M8 15h32v8a5 5 0 0 0 0 10v8H8v-8a5 5 0 0 0 0-10v-8Z" /><path d="M29 15v5m0 5v5m0 5v6" /><path d="m19 23 1.7 3.4 3.8.6-2.8 2.7.7 3.8-3.4-1.8-3.4 1.8.7-3.8-2.8-2.7 3.8-.6L19 23Z" /></g></svg>
-                        <span>შესვლის საფასური</span>
-                      </dt>
-                      <dd>{tournament.details?.entryFee || 'უფასო'}</dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="14" r="6" /><circle cx="10.5" cy="18" r="4.5" /><circle cx="37.5" cy="18" r="4.5" /><path d="M14 39v-4c0-7 4-11 10-11s10 4 10 11v4M2 38v-3c0-6 3-9 8-9 2 0 4 .7 5.4 2M46 38v-3c0-6-3-9-8-9-2 0-4 .7-5.4 2" /></svg>
-                        <span>{tournament.teamSize > 1 ? 'გუნდები' : 'მოთამაშეები'}</span>
-                      </dt>
-                      <dd>{tournament.teamSize > 1 ? `${tournament.teamCount} / ${tournament.maxTeams}` : `${tournament.registeredCount} / ${tournament.maxPlayers}`}</dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="10" width="34" height="32" rx="4" /><path d="M15 6v8m18-8v8M7 19h34M15 26h3m6 0h3m6 0h3m-21 8h3m6 0h3m6 0h3" /></svg>
-                        <span>თარიღი</span>
-                      </dt>
-                      <dd>{kaDayMonth(tournament.startDate)}</dd>
-                    </div>
-                  </dl>
-                  <TournamentCountdown tournament={tournament} />
-                  <Link className="competition-button tour-register" href={tournamentPrimaryHref(tournament)}>
-                    დარეგისტრირდი <b aria-hidden="true">→</b>
-                  </Link>
-                </div>
-              </div>
+          {/* Owner round 10: the compact featured-tournament card (poster as background, chips,
+              buttons, 4 stat boxes, facts) — the same one as /tournaments — instead of a stretched poster. */}
+          <article className="competition-panel tournament-preview is-compact">
+            {tournaments && tournaments.length > 0 ? (
+              <FeaturedTournament tournaments={tournaments} allHref="/tournaments" />
             ) : (
               <p className="home-featured-empty">ჯერ ტურნირები არ არის.</p>
             )}
-            <ul className="competition-perks tournament-perks">
-              <li><b aria-hidden="true">⌁</b><span>დაძაბული მატჩები<small>მაღალი დონის შეჯიბრება</small></span></li>
-              <li><b aria-hidden="true">◉</b><span>განავითარე შენი გუნდი<small>აჩვენე შენი უნარი</small></span></li>
-              <li><b aria-hidden="true">✦</b><span>მოიგე ჯილდოები<small>ფულადი და ექსკლუზიური პრიზები</small></span></li>
-              <li><b aria-hidden="true">◎</b><span>შემოუერთდი საზოგადოებას<small>ითამაშე. შეეჯიბრე. იყავი ნაწილი.</small></span></li>
-            </ul>
           </article>
         </div>
       </section>
 
-      <section className="content-section home-steam-section" id="homeSteamGames" aria-labelledby="homeSteamTitle">
+      {/* Owner round 10: Featured → Coaching → Tournament → Leaderboard → the rest. */}
+      <section className="home-leaderboards-row" aria-label="Leaderboards">
+        <HomeLeaderboards />
+      </section>
+
+      <HomeBanners />
+
+      {/* Round 10: no keys → no section (an empty box between two arrows looked broken). */}
+      <section className="content-section home-steam-section" id="homeSteamGames" aria-labelledby="homeSteamTitle" hidden={keys.length === 0}>
         <header className="home-steam-heading">
           <div className="home-steam-title-wrap">
             <span className="home-steam-logo" aria-hidden="true">
@@ -823,43 +760,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="featured-items" id="mobileFeaturedItems" aria-labelledby="mobileFeaturedItemsTitle">
-        <header className="featured-items-heading">
-          <div className="featured-items-title">
-            <span className="featured-items-spark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none"><path d="M16 2.5 18.9 13l10.6 3-10.6 3L16 29.5 13.1 19 2.5 16l10.6-3L16 2.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m24.5 4 .9 3.1 3.1.9-3.1.9-.9 3.1-.9-3.1-3.1-.9 3.1-.9.9-3.1Z" fill="currentColor" /></svg>
-            </span>
-            <h2 id="mobileFeaturedItemsTitle">რჩეული ნივთები</h2>
-          </div>
-          <Link href="/marketplace">
-            ყველას ნახვა <span aria-hidden="true">→</span>
-          </Link>
-        </header>
-        <div className="featured-items-grid" id="mobileFeaturedItemsList">
-          {(featured ?? []).slice(0, 3).map((listing) => {
-            const image = listingImage(listing, listing.game?.slug)
-            return (
-              <article key={listing.id} className="featured-item-card">
-                <FeaturedHeart listingId={listing.id} className="featured-item-save" />
-                <Link href={`/listings/${listing.id}`}>
-                <span className="mobile-featured-product-image" style={image ? { backgroundImage: `url("${image}")` } : undefined}>
-                  {image ? '' : (listing.game?.name ?? 'WH').slice(0, 2).toUpperCase()}
-                </span>
-                <strong>{listing.title}</strong>
-                <small>{typeLabel(listing)}</small>
-                <b>{listingPrice(listing)} GEL</b>
-                <span className="featured-item-action">
-                  დეტალების ნახვა <i aria-hidden="true">→</i>
-                </span>
-                </Link>
-              </article>
-            )
-          })}
-        </div>
-        <p className="featured-items-empty" id="mobileFeaturedItemsEmpty" hidden={!featured || featured.length > 0}>
-          ამ ეტაპზე Featured Item-ები არ არის.
-        </p>
-      </section>
 
       <section className="home-cta" aria-labelledby="homeCtaTitle">
         <span className="home-cta-mark" aria-hidden="true">

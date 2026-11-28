@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormE
 import type { MyTournamentEntry, PublicTournamentMatch, PublicTournamentSummary, PublicTournamentTeam, TournamentPlayerLookup } from '@wavehub/shared-types'
 import { ConsentKind, isPaidTournament, TOURNAMENT_DETAIL_KEYS, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
 import ConsentCheck from '../../components/ConsentCheck'
+import RichText, { stripMarkdown } from '../../components/RichText'
 import Layout from '../../components/Layout'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -44,8 +45,9 @@ function parseRules(text: string | null): Array<{ title: string; description: st
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => {
-      const at = line.indexOf(':')
-      return at > 0 && at <= 60 ? { title: line.slice(0, at).trim(), description: line.slice(at + 1).trim() } : { title: `Rule ${index + 1}`, description: line }
+      const plain = stripMarkdown(line)
+      const cut = plain.indexOf(':')
+      return cut > 0 && cut <= 60 ? { title: plain.slice(0, cut).trim(), description: plain.slice(cut + 1).trim() } : { title: `Rule ${index + 1}`, description: plain }
     })
 }
 
@@ -632,7 +634,9 @@ export default function TournamentDetail() {
                   </div>
                   <div className="prejoin-about">
                     <h2>ტურნირის შესახებ</h2>
-                    <p style={{ whiteSpace: 'pre-line' }}>{t.description}</p>
+                    <article className="prejoin-about-body">
+                      <RichText text={t.description} cards />
+                    </article>
                     <div>
                       <small>ორგანიზატორი</small>
                       <strong>{details.organizer || 'WaveHubX (ოფიციალური)'}</strong>
@@ -828,10 +832,11 @@ export default function TournamentDetail() {
                               })()}
                             </div>
                             <b className={`team-state ${team.status === TournamentTeamStatus.Verified ? 'verified' : 'pending'}`}>
+                              <span aria-hidden="true">{team.status === TournamentTeamStatus.Verified ? '✓' : '⏳'}</span>
                               {team.status === TournamentTeamStatus.Verified ? 'Verified' : 'Pending'}
                             </b>
-                            <Link className="team-view" href={`/tournaments/${t.id}/matches?team=${team.id}`}>
-                              მატჩები
+                            <Link className="team-view is-arrow" href={`/tournaments/${t.id}/matches?team=${team.id}`} aria-label={`${team.name} — მატჩები`} title="მატჩები">
+                              →
                             </Link>
                           </article>
                           <TeamCard team={team} index={index} squad={squad} teamSize={t.teamSize} matchCount={matchCount(team.id)} record={record(team.id)} href={`/tournaments/${t.id}/matches?team=${team.id}`} />
@@ -904,37 +909,56 @@ export default function TournamentDetail() {
               {registerButton}
             </section>
           )}
-          {/* The matches card (round 4, 17.jpg): trophy, title with the count pill, subtitle, chevron. */}
-          <Link className="wt-matches-card" href={`/tournaments/${t.id}/matches`}>
-            <span className="wt-matches-card-icon" aria-hidden="true">
-              <TIcon name="trophy" />
-            </span>
-            <span className="wt-matches-card-copy">
-              <span className="wt-matches-card-title">
-                <strong>მატჩები და შედეგები</strong>
-                <b className="wt-matches-card-count">{matches.length}</b>
+          {/* Owner round 10: the bottom links as a row of cards, like the hub's welcome card. */}
+          <nav className="wt-link-cards" aria-label="ტურნირის გვერდები">
+            {mine && (
+              <Link className="wt-matches-card" href={`/tournaments/hub?t=${t.id}`}>
+                <span className="wt-matches-card-icon" aria-hidden="true">
+                  <TIcon name="users" />
+                </span>
+                <span className="wt-matches-card-copy">
+                  <span className="wt-matches-card-title">
+                    <strong>ჩემი გუნდის მართვა</strong>
+                  </span>
+                  <small>გუნდის წევრები, როლები, პარამეტრები.</small>
+                </span>
+                <span className="wt-matches-card-chevron" aria-hidden="true">
+                  <TIcon name="chevron" />
+                </span>
+              </Link>
+            )}
+            {/* The matches card (round 4, 17.jpg): trophy, title with the count pill, subtitle, chevron. */}
+            <Link className="wt-matches-card" href={`/tournaments/${t.id}/matches`}>
+              <span className="wt-matches-card-icon" aria-hidden="true">
+                <TIcon name="trophy" />
               </span>
-              <small>ნახე მატჩების ინფორმაცია და შედეგები.</small>
-            </span>
-            <span className="wt-matches-card-chevron" aria-hidden="true">
-              <TIcon name="chevron" />
-            </span>
-          </Link>
-          {/* Round-7 (owner 2026-11-14): groups, semifinals, final and the champion. */}
-          <Link className="wt-matches-card" href={`/tournaments/${t.id}/dashboard`}>
-            <span className="wt-matches-card-icon" aria-hidden="true">
-              <TIcon name="bracket" />
-            </span>
-            <span className="wt-matches-card-copy">
-              <span className="wt-matches-card-title">
-                <strong>Tournament Dashboard</strong>
+              <span className="wt-matches-card-copy">
+                <span className="wt-matches-card-title">
+                  <strong>მატჩები და შედეგები</strong>
+                  <b className="wt-matches-card-count">{matches.length}</b>
+                </span>
+                <small>ნახე მატჩების ინფორმაცია და შედეგები.</small>
               </span>
-              <small>ჯგუფები, ნახევარფინალი, ფინალი და ჩემპიონი.</small>
-            </span>
-            <span className="wt-matches-card-chevron" aria-hidden="true">
-              <TIcon name="chevron" />
-            </span>
-          </Link>
+              <span className="wt-matches-card-chevron" aria-hidden="true">
+                <TIcon name="chevron" />
+              </span>
+            </Link>
+            {/* Round-7 (owner 2026-11-14): groups, semifinals, final and the champion. */}
+            <Link className="wt-matches-card" href={`/tournaments/${t.id}/dashboard`}>
+              <span className="wt-matches-card-icon" aria-hidden="true">
+                <TIcon name="bracket" />
+              </span>
+              <span className="wt-matches-card-copy">
+                <span className="wt-matches-card-title">
+                  <strong>Tournament Dashboard</strong>
+                </span>
+                <small>ჯგუფები, ნახევარფინალი, ფინალი და ჩემპიონი.</small>
+              </span>
+              <span className="wt-matches-card-chevron" aria-hidden="true">
+                <TIcon name="chevron" />
+              </span>
+            </Link>
+          </nav>
           {(actionError || mine) && (
             <p className={`seller-status${actionError ? ' error' : ''} wt-register-note`} role={actionError ? 'alert' : undefined}>
               {actionError || (mine?.team.status === TournamentTeamStatus.Pending ? 'გუნდი ელოდება ადმინისტრაციის დადასტურებას. ' : 'რეგისტრაცია დადასტურებულია. ')}

@@ -1,6 +1,8 @@
 import '../styles/global.css'
 // Back/Forward scroll restore for every page (installs its router listeners on import).
 import '../lib/scroll-memory'
+// Full reload on the next navigation once a newer deploy is live (round 10 "old version" bug).
+import '../lib/build-check'
 import type { AppProps } from 'next/app'
 import { AuthProvider } from '../lib/auth'
 import { AuthModalProvider } from '../lib/auth-modal'

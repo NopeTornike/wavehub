@@ -26,7 +26,7 @@ export function pickFeatured(items: PublicTournamentSummary[]): PublicTournament
   return null
 }
 
-export default function FeaturedTournament({ tournaments }: { tournaments: PublicTournamentSummary[] | null }) {
+export default function FeaturedTournament({ tournaments, allHref = '#wtBoard' }: { tournaments: PublicTournamentSummary[] | null; allHref?: string }) {
   const { games } = useShell()
   const slugById = useMemo(() => new Map(games.map((g) => [g.gameId, g.slug])), [games])
   const t = tournaments ? pickFeatured(tournaments) : null
@@ -51,9 +51,15 @@ export default function FeaturedTournament({ tournaments }: { tournaments: Publi
         <span className="ft-label">
           <TIcon name="star" /> FEATURED
         </span>
-        <a className="ft-all" href="#wtBoard">
-          ყველა ტურნირი <TIcon name="chevron" />
-        </a>
+        {allHref.startsWith('#') ? (
+          <a className="ft-all" href={allHref}>
+            ყველა ტურნირი <TIcon name="chevron" />
+          </a>
+        ) : (
+          <Link className="ft-all" href={allHref}>
+            ყველა ტურნირი <TIcon name="chevron" />
+          </Link>
+        )}
       </header>
       <div className="ft-banner" style={cover ? { backgroundImage: `linear-gradient(90deg, rgba(6,6,20,.95) 0%, rgba(6,6,20,.72) 48%, rgba(6,6,20,.2) 100%), url("${cover}")` } : undefined}>
         <span className="ft-presents" data-i18n-keep="">
