@@ -411,13 +411,21 @@ crontab -e
 ```
 
 Uploads archives are full copies of the uploads volume (1.5 GB each on 2026-11-28, against ~1 MB per
-database dump; 21 of them filled 26 GB of the 75 GB disk), so `UPLOADS_KEEP_DAYS` can keep them for
-fewer days than the dumps, e.g. `UPLOADS_KEEP_DAYS=3 sh scripts/backup.sh` in the cron line.
+database dump; 21 of them filled 26 GB of the 75 GB disk), so `UPLOADS_KEEP_DAYS` keeps them for fewer
+days than the dumps. **Production since 2026-11-28** (the `ubuntu` user's crontab, ~75 s per run):
+
+```cron
+15 23 * * * cd /opt/wavehub && UPLOADS_KEEP_DAYS=3 PATH=/usr/bin:/bin:/usr/local/bin /bin/sh scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+23:15 UTC = 03:15 Tbilisi, the quietest hour, and just before OVH's image (below), so each OVH restore
+point carries a dump from 45 minutes earlier.
 
 **Off-server copy: OVH Automated backup (production, checked 2026-11-28).** The OVH service
 `vps-45aac0e3.vps.ovh.net-storage` is the VPS's **Automated backup, Standard**: OVH images the whole
-VPS every day at **14:00 UTC** and keeps **one restore point** (the latest), outside the VPS's own
-disk. Because it is the whole disk, it also carries `/opt/wavehub/backups` (14 days of dumps), `.env`
+VPS every day at **00:00 UTC** (04:00 Tbilisi; it was 14:00 UTC = 18:00 Tbilisi, peak traffic, until
+2026-11-28 — the time is the ⋯ → Edit next to the schedule) and keeps **one restore point** (the
+latest), outside the VPS's own disk. Because it is the whole disk, it also carries `/opt/wavehub/backups` (14 days of dumps), `.env`
 and the Docker volumes. OVH Manager is the **US** one: `https://manager.us.ovhcloud.com` → Bare Metal
 Cloud → Virtual private servers → the VPS → **Automated backup** tab (restore points, ⋯ menu).
 - **Get files back** (a lost dump, one upload): ⋯ on the restore point → *Mounting* makes that

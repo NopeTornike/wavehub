@@ -402,7 +402,7 @@ runbook is `docs/DEPLOY.md`, every env var is in `/.env.production.example`, the
   `node_modules` (bcrypt, Next/SWC) with the host's.
 - Scripts: `scripts/backup.sh` (pg_dump + uploads tarball, retention — `UPLOADS_KEEP_DAYS` separately,
   integrity check) and `scripts/restore-db.sh`. **Off-server copy = OVH Automated backup** (the
-  `…-storage` service: whole VPS imaged daily at 14:00 UTC, one restore point, `./backups` included;
+  `…-storage` service: whole VPS imaged daily at 00:00 UTC, one restore point, `./backups` included — our dump runs at 23:15 UTC with uploads archives kept 3 days;
   US manager) — `docs/DEPLOY.md` §7. Reverse-proxy config: `deploy/Caddyfile`.
 - **DDoS (2026-11-28):** Cloudflare custom rules + one rate limit, the site behind a **Cloudflare Tunnel**
   with no web port open (before that: ports IPv4-only — an IPv6 listener had bypassed Cloudflare),
