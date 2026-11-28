@@ -26230,3 +26230,12 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .topbar-nav a { padding: 0 9px; gap: 6px; font-size: 12.5px; }
   .topbar-nav a:nth-child(5) { display: none; }
 }
+/* Signed in, the wallet pill takes ~95px more: narrower search below 1500px, and no icons below 1400px,
+   so the four links never run into the icons on a 1280–1440px laptop. */
+@media (min-width: 1280px) and (max-width: 1499px) {
+  .app-shell > .main-panel > .global-topbar:has(> .topbar-nav) { grid-template-columns: 42px minmax(200px, 320px) minmax(0, 1fr) auto; }
+}
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .topbar-nav svg { display: none; }
+  .topbar-nav a { padding: 0 10px; }
+}
