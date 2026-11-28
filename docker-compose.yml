@@ -21,12 +21,17 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443" # TCP only — no 443/udp: HTTP/3 is off (deploy/Caddyfile, 2026-11-27 UDP flood)
+      # IPv4 only (2026-11-28): published on [::] too, the web ports were reachable straight over the
+      # VPS's IPv6 address, bypassing Cloudflare and the IPv4-only Cloudflare lockdown in
+      # deploy/host/web-connlimit.sh — part of that day's flood came in that way. Cloudflare reaches
+      # the origin over IPv4 (the DNS has only an A record), so nothing legitimate uses IPv6 here.
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443" # TCP only — no 443/udp: HTTP/3 is off (deploy/Caddyfile, 2026-11-27 UDP flood)
     # Cap Caddy's memory so a flood can only get Caddy restarted, never starve the VPS (it reached
-    # 6-7 GB and froze SSH + the database on 2026-11-27).
-    mem_limit: 768m
-    memswap_limit: 768m
+    # 6-7 GB and froze SSH + the database on 2026-11-27). Raised 768m -> 1536m on 2026-11-28: a
+    # ~1,500 req/s HTTP flood OOM-killed it at 768m; 1.5 GB still leaves the host >1.5 GB free.
+    mem_limit: 1536m
+    memswap_limit: 1536m
     pids_limit: 512
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN (e.g. wavehub.example.com) in .env}
