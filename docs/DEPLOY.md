@@ -609,7 +609,8 @@ DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter`
   real IP). Per-IP DOCKER-USER limits skip Cloudflare ranges.
 - **Turnstile** (bot check on register / login / password reset, 2026-11-28): widget "WaveHub" (Cloudflare
   dashboard → Turnstile; hostname `wavehubx.com`, Managed, no pre-clearance). Its two keys go in `.env` as
-  `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, then `docker compose up -d backend` (no frontend rebuild:
+  `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` — `sh scripts/set-turnstile-keys.sh` asks for them (secret
+  typed hidden), writes them and runs `docker compose up -d backend` (no frontend rebuild:
   the browser reads the site key from `/api/auth/turnstile`). Both empty = off. After switching it on or
   off, purge `/api/auth/turnstile` from Cloudflare's cache (Caching → Configuration → Custom Purge) or wait
   2 minutes. Code and rules: `backend/src/auth/CLAUDE.md`.
