@@ -5,7 +5,9 @@
 # missing, instead of falling back to an insecure default. For a local try-out with dev defaults use
 # docker-compose.local.yml instead.
 #
-# Network exposure: ONLY Caddy publishes ports (80/443). Postgres, backend and frontend are reachable
+# Network exposure: ONLY Caddy publishes ports (80/443) — and from step B of the 2026-11-28 Cloudflare
+# Tunnel switch, nothing does: `cloudflared` connects out to Cloudflare and hands requests to Caddy on
+# the private network (deploy/cloudflared/config.yml). Postgres, backend and frontend are reachable
 # solely on the private compose network — never `ports:` them, or Docker will publish them past the
 # host firewall (ufw does not filter Docker-published ports) and the backend's rate limiting (which
 # trusts X-Forwarded-For from Caddy, TRUST_PROXY=1) could be bypassed by talking to it directly.
@@ -48,6 +50,30 @@ services:
         condition: service_healthy
       frontend:
         condition: service_healthy
+    logging: *default-logging
+
+  cloudflared:
+    # Cloudflare Tunnel (2026-11-28, docs/DEPLOY.md -> "Cloudflare Tunnel"): outbound-only connections
+    # to Cloudflare carry every request for the site to Caddy, so no web port has to be open. The
+    # tunnel's credentials file stays on the server only (./.cloudflared/, mode 0400, owned by the
+    # image's nonroot uid 65532 — git- and docker-ignored); CLOUDFLARE_TUNNEL_ID is not secret.
+    # Fixed address: Caddy trusts CF-Connecting-IP (the real visitor) only from this IP.
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: >-
+      tunnel --no-autoupdate --config /etc/cloudflared/config.yml
+      run --credentials-file /etc/cloudflared/credentials.json
+      ${CLOUDFLARE_TUNNEL_ID:?set CLOUDFLARE_TUNNEL_ID (docs/DEPLOY.md, Cloudflare Tunnel) in .env}
+    volumes:
+      - ./deploy/cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./.cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro
+    networks:
+      default:
+        ipv4_address: 172.28.0.250
+    mem_limit: 256m
+    memswap_limit: 256m
+    depends_on:
+      - caddy
     logging: *default-logging
 
   postgres:

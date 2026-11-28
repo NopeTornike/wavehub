@@ -37,3 +37,6 @@ backups
 .DS_Store
 .vscode
 .idea
+
+# Cloudflare Tunnel credentials — never in an image.
+.cloudflared

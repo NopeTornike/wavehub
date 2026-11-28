@@ -92,6 +92,7 @@ jobs:
           JWT_SECRET=ci-only-jwt-secret-0123456789abcdef0123456789abcdef
           KEY_ENCRYPTION_SECRET=a3f1c9e7b5d38f6a4c2e0b8d6f4a2c0e9b7d5f3a1c8e6b4d2f0a9c7e5b3d1f8a
           EMAIL_PROVIDER=console
+          CLOUDFLARE_TUNNEL_ID=00000000-0000-4000-8000-000000000000
           ENVEOF
           docker compose -f docker-compose.yml config > /dev/null
           docker compose -f docker-compose.local.yml config > /dev/null

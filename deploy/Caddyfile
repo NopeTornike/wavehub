@@ -34,12 +34,16 @@
 		# Cloudflare (2026-11-28): only when a request really comes from a Cloudflare address does
 		# Caddy take the visitor's IP from CF-Connecting-IP; anyone else's header is ignored. Ranges
 		# from https://www.cloudflare.com/ips (re-check yearly). Harmless without Cloudflare.
-		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		# 172.28.0.250 = the cloudflared container (Cloudflare Tunnel, docker-compose.yml): it passes on
+		# Cloudflare's CF-Connecting-IP. Nothing else on the private network sets that header.
+		trusted_proxies static 172.28.0.250/32 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
 		client_ip_headers CF-Connecting-IP
 	}
 }
 
-{$DOMAIN} {
+# http://{$DOMAIN}: plain HTTP from the Cloudflare Tunnel (cloudflared -> caddy:80 on the private
+# network; Cloudflare holds the visitor's TLS). Listing it here also stops Caddy redirecting it to HTTPS.
+{$DOMAIN}, http://{$DOMAIN} {
 	encode zstd gzip
 
 	header {
@@ -143,6 +147,6 @@
 # Caddy has no certificate for the www host at all, so a browser hitting www gets a raw TLS
 # handshake failure (not even an HTTP redirect) instead of landing on the site. Only add the www
 # A/AAAA record in DNS if you want this to resolve; if you don't, this block is inert.
-www.{$DOMAIN} {
+www.{$DOMAIN}, http://www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }

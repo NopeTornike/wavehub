@@ -19,3 +19,6 @@ frontend/next-env.d.ts
 
 backups/
 .env.local
+
+# Cloudflare Tunnel credentials (server only, docs/DEPLOY.md)
+.cloudflared/

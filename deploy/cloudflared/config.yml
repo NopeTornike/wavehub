@@ -1,0 +1,11 @@
+# Cloudflare Tunnel ingress (2026-11-28). The `cloudflared` service (docker-compose.yml) keeps
+# outbound-only connections to Cloudflare; every request for the site arrives through them and goes
+# to Caddy over the private compose network, so the server publishes no web ports at all. A flood
+# aimed at the server's IP (public through mail.wavehubx.com / SPF) can't reach the website, and
+# nobody can route their own Cloudflare account at the origin to get around our Cloudflare rules.
+#
+# Which hostnames use the tunnel is decided by DNS: proxied CNAMEs wavehubx.com / www ->
+# <tunnel id>.cfargotunnel.com (docs/DEPLOY.md -> "Cloudflare Tunnel"). Caddy matches the Host header
+# (http://{$DOMAIN} and http://www.{$DOMAIN} in deploy/Caddyfile), so one catch-all rule is enough.
+ingress:
+  - service: http://caddy:80
