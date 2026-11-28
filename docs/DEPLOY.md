@@ -549,3 +549,24 @@ Fixes: HTTP/3 off (`servers { protocols h1 h2 }` + header/body/idle timeouts in 
 no `443/udp` port published, `mem_limit` / `pids_limit` on the `caddy` service, and `mem_limit` on every other service (postgres 2g, backend 1.5g, frontend 1g). On the host the ufw `443/udp` allow rule was removed; also
 drop inbound UDP with ufw (nothing here serves UDP), and optionally enable OVH's Network Firewall for
 the IP with a UDP drop rule so the traffic never reaches the VPS.
+
+**OVH Edge Network Firewall (enabled 2026-11-28, IPv4 51.195.201.222 only).** OVH Manager → Bare Metal
+Cloud → Network → IP → the IP's ⋯ → Configure the Edge Network Firewall. Rules (filtered at OVH's edge,
+before traffic reaches the VPS):
+
+| Priority | Action | Protocol | Port / option | Why |
+|---|---|---|---|---|
+| 0 | Authorise | TCP | TCP status `established` | replies to the server's own outbound connections (BOG, Resend, SMTP, apt, image pulls) |
+| 1 | Authorise | TCP | dest 22 | SSH |
+| 2 | Authorise | TCP | dest 80 | HTTP (ACME + redirect) |
+| 3 | Authorise | TCP | dest 443 | HTTPS |
+| 4 | Authorise | UDP | source 53 | DNS replies |
+| 5 | Authorise | UDP | source 123 | NTP replies |
+| 6 | Authorise | UDP | source 67 → dest 68 | DHCP (the VPS gets its address by DHCP) |
+| 7 | Authorise | ICMP | — | ping / path MTU |
+| 19 | Refuse | IPv4 | — | everything else, incl. every other UDP |
+
+Verified after enabling: site 200 over HTTP/2, `/api/health` ok, SSH, DNS, NTP synced, backend → BOG
+200, Resend 200, outbound SMTP 25 open. **A new service that needs an inbound port must get a rule
+here as well as in ufw / compose, or it is silently dropped.** If something breaks, toggle the
+firewall to Disabled in that page (instant) — the KVM console works regardless.
