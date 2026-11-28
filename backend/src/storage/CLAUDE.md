@@ -29,7 +29,9 @@ by `STORAGE_DRIVER`.
 - `video-compressor.ts` — `VideoCompressor.compress(buffer)` → small 720p MP4 or null (ffmpeg via
   `FFMPEG_PATH`, default `ffmpeg`; installed in `backend/Dockerfile`). Serial queue, 2 threads, 10-min
   kill; `idle()` for tests. Used for coach intro videos (`coaching/CLAUDE.md`).
-- `storage.module.ts` — exports `StorageService` and `VideoCompressor`.
+- `virus-scanner.ts` — `VirusScanner.scan(buffer)` (null when off) → clean / infected / unavailable;
+  `clamdScan` speaks clamd's INSTREAM protocol, never throws.
+- `storage.module.ts` — exports `StorageService` and `VideoCompressor` (provides `VirusScanner`).
 - `storage.spec.ts` — sniffing, local driver, path-traversal/disguised-file rejection, signer.
 
 ## Data model
@@ -57,8 +59,15 @@ None — files only. Callers persist the returned `url` (and `contentType`) in t
   photos over 2 MB in the browser before uploading (`frontend/lib/image-resize.ts`). Upload routes are also rate-limited (`common/throttle.ts` `UPLOAD_THROTTLE`).
 - Uploading to S3 fails closed: a provider error is logged (status only) and the client gets a
   generic 503; nothing is recorded in the database.
-- No malware/virus scanning (the source spec asks for it on chat/dispute uploads). Type is validated
-  by content, but a malicious-yet-valid PDF/ZIP is possible; ZIPs are served as downloads only.
+- **Virus scanning (ClamAV, 2026-11-28)**: `save()` streams every file that passed the type sniff to
+  clamd (`virus-scanner.ts`, INSTREAM over TCP, 30 s timeout) before storing it. Infected → **422**
+  `This file was flagged by the virus scanner and was not uploaded` (logged with the signature, nothing
+  stored). Scanner unreachable / timed out / clamd error → **PDF/ZIP refused with 503** (the files other
+  people download and open), **images and videos let through** (logged; they are only shown inline, and a
+  clamd restart shouldn't block listings and avatars). Off when `CLAMAV_HOST` is unset (dev, CI, e2e);
+  production uses the compose `clamav` service (`clamav/clamav`, 3 GB cap, signatures in the
+  `clamav_db` volume, refreshed by freshclam every 2 h). Tests: `virus-scanner.spec.ts` (protocol,
+  against a fake clamd) and `test/virus-scan.e2e-spec.ts` (verdicts → HTTP, scan stubbed).
 - Switching drivers later doesn't migrate existing files; old rows keep their old absolute URLs.
 
 ## Related modules

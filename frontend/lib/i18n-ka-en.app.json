@@ -3508,5 +3508,7 @@
   "ამ პროდუქტზე: {0}": "For this product: {0}",
   "გამყიდველის ყველა": "All of this seller's",
   "გამყიდველის რეიტინგი": "Seller Rating",
-  "უსაფრთხოების შემოწმება ვერ გაიარა — სცადე თავიდან.": "Security check failed — please try again."
+  "უსაფრთხოების შემოწმება ვერ გაიარა — სცადე თავიდან.": "Security check failed — please try again.",
+  "ანტივირუსმა ეს ფაილი საშიშად მონიშნა — არ აიტვირთა.": "The virus scanner flagged this file — it was not uploaded.",
+  "ფაილების შემოწმება დროებით მიუწვდომელია — სცადე ერთ წუთში.": "File scanning is temporarily unavailable — try again in a minute."
 }

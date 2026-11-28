@@ -654,6 +654,18 @@ bypass of IP-allowlisting Cloudflare). Now nothing listens for web traffic from 
   Cloudflare dashboard → Zero Trust → Networks → Tunnels shows `wavehub` *Healthy*. If it's down, the site shows
   Cloudflare error 1033 — `docker compose up -d cloudflared`.
 
+### ClamAV upload scanning (2026-11-28)
+- Compose service `clamav` (`clamav/clamav`, pinned; private network only, 3 GB memory cap; signatures
+  in the `clamav_db` volume, refreshed by freshclam every 2 h). The backend streams every upload to it
+  (`CLAMAV_HOST`, default `clamav`) — rules in `backend/src/storage/CLAUDE.md`: infected → refused (422),
+  scanner down → PDF/ZIP refused (503), photos/videos allowed.
+- First start: ~300 MB download, a few minutes until `docker compose ps clamav` says *healthy*.
+- Check it: `docker compose exec clamav clamdscan --version` (shows the signature date);
+  `docker compose logs --tail 20 clamav` (freshclam updates, any `FOUND`). A refused upload is logged
+  by the backend as `Upload refused, malware signature "…"`.
+- Switch off (low-memory server): `CLAMAV_HOST=` in `.env`, `docker compose up -d backend`, then
+  `docker compose stop clamav`.
+
 ### HTTP flood, 2026-11-28 (Cloudflare 522)
 A botnet (mostly ID/BR/IN/BD/US/MX, ~8 M requests on `/`, peaks ~1,500 req/s) looked like Chrome. Next.js
 saturated, Caddy queued requests until its memory cap and was OOM-killed repeatedly — Cloudflare shows

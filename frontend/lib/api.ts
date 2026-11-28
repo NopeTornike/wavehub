@@ -234,6 +234,8 @@ export function isEmailNotVerifiedError(err: unknown): boolean {
 // anything not listed falls through unchanged rather than being swallowed.
 const KNOWN_MESSAGES: Record<string, string> = {
   'Security check failed. Please try again.': 'უსაფრთხოების შემოწმება ვერ გაიარა — სცადე თავიდან.',
+  'This file was flagged by the virus scanner and was not uploaded': 'ანტივირუსმა ეს ფაილი საშიშად მონიშნა — არ აიტვირთა.',
+  'File scanning is temporarily unavailable. Please try again in a minute': 'ფაილების შემოწმება დროებით მიუწვდომელია — სცადე ერთ წუთში.',
   'Invalid username or password': 'არასწორი username ან პაროლი.',
   'This listing has been sold': 'ეს განცხადება გაიყიდა.',
   'This listing is not for sale right now': 'ამ პროდუქტის ყიდვა ახლა შეჩერებულია.',

@@ -1,9 +1,10 @@
-import { Injectable, Logger, ServiceUnavailableException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException, UnprocessableEntityException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { sniffFileType } from './file-sniff';
 import { putObject, S3Config } from './s3-client';
+import { VirusScanner } from './virus-scanner';
 
 export interface StoredFile {
   url: string;
@@ -34,7 +35,8 @@ export class StorageService {
   private readonly driver = (process.env.STORAGE_DRIVER || 'local').toLowerCase();
   private s3?: S3Config;
 
-  constructor() {
+  // Optional so `new StorageService()` (unit tests, scripts) still works — it then never scans.
+  constructor(@Optional() private readonly scanner?: VirusScanner) {
     if (this.driver === 's3') {
       const region = process.env.S3_REGION || 'auto';
       const forcePathStyle = (process.env.S3_FORCE_PATH_STYLE ?? 'true') !== 'false';
@@ -69,6 +71,19 @@ export class StorageService {
     }
     // Videos play inline (<video>); everything else that isn't an image downloads.
     const inline = sniffed.isImage || !!sniffed.isVideo;
+
+    // ClamAV (virus-scanner.ts; off without CLAMAV_HOST). An infected file is never stored. If the
+    // scanner can't answer, documents (PDF/ZIP — the files other people download and open) are
+    // refused until it's back; photos and videos, which are only ever shown inline, go through
+    // (logged) so a scanner restart doesn't block listings and avatars.
+    const verdict = await this.scanner?.scan(buffer);
+    if (verdict?.status === 'infected') {
+      this.logger.warn(`Upload refused, malware signature "${verdict.signature}" (${sniffed.mime}, ${buffer.length} bytes)`);
+      throw new UnprocessableEntityException('This file was flagged by the virus scanner and was not uploaded');
+    }
+    if (verdict?.status === 'unavailable' && !inline) {
+      throw new ServiceUnavailableException('File scanning is temporarily unavailable. Please try again in a minute');
+    }
     const filename = `${randomUUID()}${sniffed.ext}`;
 
     if (this.s3) {

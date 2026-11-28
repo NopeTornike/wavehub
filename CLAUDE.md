@@ -193,7 +193,8 @@ Baseline hardening that exists today (added Phase 2 after a dedicated pass — s
     XSS via an HTML file labelled `image/png` served from the API origin. `StorageService` now
     identifies files by magic bytes, derives extension/content-type itself, uses UUID names only,
     and `/uploads` is served with `nosniff` + a sandboxing CSP + attachment disposition for
-    non-images (`backend/src/storage/CLAUDE.md`).
+    non-images (`backend/src/storage/CLAUDE.md`). Since 2026-11-28 every upload is also
+    **virus-scanned by ClamAV** (compose `clamav` service) before it is stored.
   - **Malformed uuid path params produced 500s** (and stack logs); a global filter now maps them to
     404 and guarantees no SQL/stack text ever reaches a client (`backend/src/common/CLAUDE.md`).
   - **A disallowed CORS origin caused a 500** (`callback(new Error())`); now answered without CORS
