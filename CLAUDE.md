@@ -400,7 +400,9 @@ runbook is `docs/DEPLOY.md`, every env var is in `/.env.production.example`, the
 - Scripts: `scripts/backup.sh` (pg_dump + uploads tarball, retention, integrity check) and
   `scripts/restore-db.sh`. Reverse-proxy config: `deploy/Caddyfile`.
 - **DDoS (2026-11-28):** Cloudflare custom rules + one rate limit, web ports published on **IPv4 only**
-  (an IPv6 listener bypassed Cloudflare), Caddy fail-fast to the frontend and a 1.5 GB cap. Runbook and
+  (an IPv6 listener bypassed Cloudflare), Caddy fail-fast to the frontend and a 1.5 GB cap, Caddy
+  per-IP + total request limits (custom image with the rate_limit plugin, instant 429), and pages
+  cached 60 s at Cloudflare's edge. Runbook and
   the rule table: `docs/DEPLOY.md` → "HTTP flood, 2026-11-28". Never "Under Attack"/Bot Fight Mode — they
   challenge BOG's callbacks.
 - `.github/workflows/ci.yml` has a `docker` job that validates both compose files, builds both images

@@ -620,15 +620,31 @@ Server side (done):
   over IPv4 (A record only) — **never add an AAAA record for `@`/`www`, and keep the ports IPv4-only.**
 - Caddyfile: `reverse_proxy frontend` fails fast (`dial_timeout 2s`, `lb_try_duration 5s`).
 - Caddy `mem_limit` 768m → 1536m.
+- **Request limits in Caddy** (custom image `deploy/caddy/Dockerfile` = Caddy 2.11.4 + `caddy-ratelimit`
+  v0.1.0; zones in `deploy/Caddyfile`). Over a limit → instant `429` + `Retry-After`, nothing queued:
+  per real visitor IP 60 pages / 10 s and 150 API calls / 10 s (uploads exempt); everyone together
+  1,500 pages / 10 s and 4,000 API calls / 10 s. BOG callbacks are never limited. Verified: the 61st
+  page request from one IP in 10 s got 429. A spread-out flood that passes Cloudflare can now only make
+  some visitors see 429 for a few seconds — it can't exhaust memory or crash anything.
+- Pages carry `Cache-Control: public, max-age=0, s-maxage=60` (Caddy fills it in when Next sends none),
+  used by the Cloudflare cache rule below. After a frontend deploy the edge may serve the previous HTML
+  for up to 60 s (Caching → Configuration → Purge Everything if that matters).
 
 Cloudflare (Security → Security rules; free plan: 5 custom rules, 1 rate limit):
 | Rule | Action | Normally |
 |---|---|---|
 | EMERGENCY flood: challenge pages — every path except `/api/*`, `/_next/static/*`, `/assets/*`, known bots | Managed Challenge | **off**; on during an attack (on since 2026-11-28 14:20) |
-| Challenge pages outside Georgia — same paths, `ip.src.country ne "GE"` | Managed Challenge | off; the lighter step-down after an attack |
+| Challenge pages outside Georgia — same paths, `ip.src.country ne "GE"` | Managed Challenge | off and **not used** — the owner wants every country treated the same (attack origin can't be known) |
 | EMERGENCY API flood — `/api/*` except both BOG callbacks, `/api/health`, `/api/uploads/*` | Managed Challenge | off; only if `/api` itself is flooded (XHRs fail once a visitor's 30-min challenge pass expires) |
 | Block scanners, exploit probes and scripted clients — `.php`, `/wp-`, `/.env`, `/.git`, `/.aws`, `phpmyadmin`, `/cgi-bin`, `/vendor/`, odd HTTP methods; empty/curl/python/Go/Java/okhttp/axios/HeadlessChrome UAs on non-`/api` paths | Block | on |
 | Rate limit "Flood guard: pages + login" — `/api/auth/*` or any path outside `/api/*`, `/_next/*`, `/assets/*`; per IP >40 / 10 s | Block 10 s | on (replaced the `/api/auth/*`-only 20/10 s rule) |
+
+Cache Rule (Caching → Cache Rules) **"Cache pages at the edge (flood shield)"**: `wavehubx.com` GET/HEAD
+outside `/api/*` and `/_next/*` → eligible for cache, edge TTL from the origin header (60 s), 5xx never
+stored, browsers don't cache, **query string ignored** (pages are identical whatever the query, so
+`/?random` cache-busting doesn't reach the origin). The free plan's dashboard Edge TTL minimum is 2 h —
+that's why the 60 s comes from the origin header instead. A bot that passes the challenge still gets
+the cached page, and the per-IP rate limit still applies to it (challenge passage doesn't exempt it).
 
 Never use "Under Attack" mode or Bot Fight Mode: both challenge BOG's server-to-server callbacks under
 `/api/`, so top-ups/subscriptions would stop being credited. Cloudflare's network-layer, SSL/TLS and HTTP
