@@ -1705,3 +1705,8 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
 - **Phone footer** (≤620px): the body already reserves 104px for the bottom nav, so the footer adds
   no bottom padding of its own (it used to add 112px more). Logo/tagline/text share one left edge,
   trust points are 2×2 titles only, link groups are two columns.
+
+- **Desktop header nav (2026-11-28):** `Topbar.tsx` `TOP_NAV` renders Marketplace / Coaching / Tournaments /
+  Services / Steam Keys between the search box and the icons, only at ≥1280px (`.topbar-nav`, end of
+  `global.css`). 1280–1499px: search capped at 320px and Steam Keys hidden; 1280–1399px: no icons —
+  sized so the signed-in wallet pill still fits at 1280px. English labels (`data-i18n-keep`), like the sidebar.
