@@ -26178,3 +26178,27 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .ax-check input[type='checkbox']:checked::after, .consent-check input[type='checkbox']:checked::after { transform: rotate(45deg) scale(1); }
 .ax-check input[type='checkbox']:focus-visible, .consent-check input[type='checkbox']:focus-visible { outline: 2px solid #ff4fb0; outline-offset: 2px; }
 .ax-terms { gap: 12px; font-size: 13.5px; }
+
+/* Phone footer (2026-11-28, owner: "too long, lots of space at the bottom, logo centred"). It was
+   ~1,590px: every link a full-width 46px row, trust points one per row, and 112px of bottom padding
+   on top of the body's own 104px clearance for the bottom nav (≈200px of empty footer). Now: logo,
+   tagline and text share one left edge; trust points 2×2; links in two columns per group; the
+   bottom keeps only the body's nav clearance. */
+@media (max-width: 620px) {
+  .site-footer-main { gap: 24px; padding: 28px 16px 18px; }
+  .site-footer-logo { justify-items: start; margin-bottom: 14px; }
+  .site-footer-logo img { width: 168px; height: 48px; object-position: left center; }
+  .site-footer-logo span { padding-left: 0; text-align: left; font-size: 9.5px; letter-spacing: .2em; }
+  .site-footer-brand > p { margin-bottom: 18px; font-size: 13px; line-height: 1.6; }
+  .site-footer-trust { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  .site-footer-trust li { grid-template-columns: 34px minmax(0, 1fr); gap: 9px; align-items: start; }
+  .site-footer-trust svg { width: 34px; height: 34px; padding: 7px; border-radius: 10px; }
+  .site-footer-trust strong { font-size: 12.5px; line-height: 1.3; }
+  .site-footer-trust small { font-size: 11.5px; line-height: 1.35; }
+  .site-footer-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+  .site-footer-column h2 { grid-column: 1 / -1; min-height: 0; margin: 0 0 6px; font-size: 13px; gap: 10px; }
+  .site-footer-column h2 svg { width: 22px; height: 22px; }
+  .site-footer-column a { min-height: 42px; padding: 6px 0; font-size: 12.5px; line-height: 1.3; }
+  .site-footer-bottom { min-height: 0; gap: 14px; padding: 18px 16px 22px; }
+  .site-footer-language-pill { margin-top: 0; }
+}
