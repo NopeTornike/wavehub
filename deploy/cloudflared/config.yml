@@ -7,5 +7,9 @@
 # Which hostnames use the tunnel is decided by DNS: proxied CNAMEs wavehubx.com / www ->
 # <tunnel id>.cfargotunnel.com (docs/DEPLOY.md -> "Cloudflare Tunnel"). Caddy matches the Host header
 # (http://{$DOMAIN} and http://www.{$DOMAIN} in deploy/Caddyfile), so one catch-all rule is enough.
+# TCP (HTTP/2 on 443) to Cloudflare, not QUIC: outbound UDP 7844 timed out from this VPS, and the
+# server has no UDP anything since the 2026-11-27 UDP flood.
+protocol: http2
+
 ingress:
   - service: http://caddy:80
