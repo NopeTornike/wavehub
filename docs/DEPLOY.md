@@ -582,3 +582,26 @@ Run once on the VPS (safe to re-run): `cd /opt/wavehub && sudo deploy/host/insta
   in `DOCKER-USER` (published Docker ports bypass ufw): >200 concurrent → reset, >40 new/s (burst 200)
   → drop. **Remove or rewrite these when the site moves behind Cloudflare** (all traffic then comes
   from Cloudflare's IPs).
+
+## Cloudflare (live since 2026-11-28 05:39 +04)
+DNS moved from Namecheap BasicDNS to Cloudflare (Free plan; nameservers `carter` / `rachel.ns.cloudflare.com`).
+- Records: `@` and `www` A → 51.195.201.222 **Proxied**; `mail` A **DNS only** (SMTP can't be proxied;
+  it is also the IP's PTR); the 5 Namecheap `eforward*` MX, SPF, `_dmarc`, `wh2026._domainkey` (DKIM)
+  copied as-is. Namecheap email forwarding may stop with custom nameservers — if inbound
+  `@wavehubx.com` mail matters, use Cloudflare Email Routing.
+- Settings: SSL/TLS **Full (strict)** (Caddy keeps its own Let's Encrypt cert), **Always Use HTTPS
+  off** (Caddy redirects itself; keeps HTTP-01 renewals working), **Bot Fight Mode off** (on the free
+  plan it can't be skipped for `/api/payments/bog/callback` / `/api/subscriptions/bog-callback`).
+  Don't leave "Under Attack" mode on — it challenges BOG's server-to-server callbacks too.
+- Real visitor IP: Caddy `trusted_proxies` (Cloudflare ranges) + `client_ip_headers CF-Connecting-IP`,
+  and `header_up X-Forwarded-For {client_ip}` to the backend (`TRUST_PROXY=1`). A forged
+  CF-Connecting-IP from a non-Cloudflare address is ignored (verified: login throttle still hit the
+  real IP). Per-IP DOCKER-USER limits skip Cloudflare ranges.
+- Verified through Cloudflare: home/marketplace 200 over HTTP/2, `/api/health`, www→apex 301,
+  http→https 308, both BOG callbacks reach the backend (200), SSE stream route (401 unauthenticated;
+  25 s heartbeat < Cloudflare's 100 s idle timeout), uploads limit 27 MB < Cloudflare's 100 MB.
+- **Origin lockdown (do once every resolver has switched, ~24-48 h after go-live):**
+  `echo CF_ONLY=1 | sudo tee /etc/default/wavehub-firewall && sudo systemctl restart wavehub-firewall`
+  — 80/443 then accept only Cloudflare, so nobody can bypass it via the IP. Undo: delete the file and
+  restart the service. Re-check the Cloudflare ranges (cloudflare.com/ips) yearly in both
+  `deploy/Caddyfile` and `deploy/host/web-connlimit.sh`.
