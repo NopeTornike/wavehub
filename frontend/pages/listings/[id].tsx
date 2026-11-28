@@ -658,7 +658,7 @@ export default function ListingDetail() {
               </span>
               {delivery && (
                 <span className="ld-delivery" id="detailSideDelivery">
-                  მიწოდება: {delivery}
+                  {`მიწოდება: ${delivery}`}
                 </span>
               )}
             </div>

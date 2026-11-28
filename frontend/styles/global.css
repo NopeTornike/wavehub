@@ -26049,7 +26049,8 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
    scale now: title 34px, tabs 15px, panel heading 30px, lead 15.5px, feature title 16.5px, text
    13.5px; feature icons sit in tiles. */
 .home-how-section { border-radius: 18px; border-color: rgba(194, 91, 255, .16); }
-.home-how-section .how-page { grid-template-columns: minmax(240px, 23%) minmax(0, 1fr); }
+/* Desktop/tablet only: at ≤800px the section stacks (rule near the top of this file). */
+@media (min-width: 801px) { .home-how-section .how-page { grid-template-columns: minmax(240px, 23%) minmax(0, 1fr); } }
 .home-how-section .how-hero { display: flex; flex-direction: column; justify-content: center; padding: 36px 30px; }
 .home-how-section .how-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: #ff4ba4; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; }
 .home-how-section .how-eyebrow::before { content: ''; width: 22px; height: 2px; border-radius: 2px; background: #ff2c8d; box-shadow: 0 0 8px #ff2c8d; }
@@ -26136,3 +26137,18 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .hl-cols:not(:has(> div + div)) { grid-template-columns: minmax(0, 1fr); }
 @container (max-width: 620px) { .hl-cols { grid-template-columns: minmax(0, 1fr); } }
 .home-how-section .how-eyebrow { justify-content: flex-start; }
+
+/* Mobile sweep (2026-11-28): tournaments leaderboard headings — "Top 3 players" broke onto two
+   lines because "Individual performance" sat beside it. On phones the note drops below the title. */
+@media (max-width: 620px) {
+  .tl-body > section > header { flex-wrap: wrap; align-items: center; row-gap: 2px; }
+  .tl-body h3 { font-size: 18px; white-space: nowrap; }
+  .tl-body header small { flex-basis: 100%; padding-left: 34px; font-size: 12px; }
+}
+/* Plans: the plan switch was a sideways scroller on phones, and long plan names ("WaveHubX Pro ⚡ —
+   …") pushed the other plan off screen. Phones get a wrapping grid, so every plan is visible. */
+@media (max-width: 620px) {
+  .px-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); overflow: visible; }
+  .px-switch button { min-width: 0; align-content: start; }
+  .px-switch button strong { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+}

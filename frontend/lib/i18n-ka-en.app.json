@@ -3494,5 +3494,18 @@
   "Team Finder სტატისტიკა": "Team Finder stats",
   "გუნდი ტურნირში": "In tournaments",
   "რეგისტრირებული მოთამაშე": "Registered players",
-  "FACEIT-ით შემოწმებული": "FACEIT verified"
+  "FACEIT-ით შემოწმებული": "FACEIT verified",
+  "ლეველი": "Level",
+  "გავეცანი და ვეთანხმები WaveHubX-ის განახლებულ მომსახურების პირობებსა და კონფიდენციალურობის პოლიტიკას.": "I have read and agree to WaveHubX's updated Terms of Service and Privacy Policy.",
+  "ვადასტურებ, რომ ჩემ მიერ მითითებული ინფორმაცია, მათ შორის დაბადების თარიღი, სწორია.": "I confirm that the information I have provided, including my date of birth, is accurate.",
+  "ვეთანხმები, რომ ციფრული პროდუქტის მიწოდება დაიწყება შეძენისთანავე და ვიცი, რომ მიწოდების შემდეგ შეკვეთის გაუქმება შეზღუდულია.": "I agree that delivery of the digital product starts right after purchase, and I understand that cancelling the order is limited once it has been delivered.",
+  "ვადასტურებ, რომ შევამოწმე პროდუქტი, მაქვს მასზე წვდომა და მიღებული პროდუქტი შეესაბამება აღწერას.": "I confirm that I have checked the product, I have access to it, and what I received matches the description.",
+  "ვადასტურებ, რომ მაქვს პროდუქტის გაყიდვის კანონიერი უფლება და ვეთანხმები გამყიდველის მომსახურების პირობებს.": "I confirm that I have the legal right to sell this product and I agree to the Seller Terms of Service.",
+  "ვადასტურებ, რომ ვარ 18 წლის ან უფროსი ასაკის და მაქვს ტურნირში მონაწილეობის კანონიერი უფლება.": "I confirm that I am 18 or older and legally allowed to take part in the tournament.",
+  "გავეცანი და ვეთანხმები ტურნირში მონაწილეობის პირობებსა და წესებს.": "I have read and agree to the tournament's terms and rules.",
+  "დაბადების თარიღი": "Date of birth",
+  "მიუთითე დაბადების თარიღი.": "Enter your date of birth.",
+  "ამ პროდუქტზე: {0}": "For this product: {0}",
+  "გამყიდველის ყველა": "All of this seller's",
+  "გამყიდველის რეიტინგი": "Seller Rating"
 }

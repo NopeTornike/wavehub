@@ -127,7 +127,7 @@ export default function ProductCard({ listing, sellerRank, sellerTier }: { listi
   const rating = listing.ratingAvg ? Number(listing.ratingAvg) : null
   const kindBadge =
     kind === 'account' ? accountStatusLabel(status) : kind === 'skin' ? 'სკინი' : kind === 'item' ? 'ნივთი' : kind === 'key' ? 'Steam გასაღები' : listing.category?.name ?? 'სერვისი'
-  const kindLine = level ? `✪ ლეველი ${count(level)}` : kind === 'account' ? 'ანგარიში' : kind === 'skin' ? 'სკინი' : kind === 'item' ? 'ნივთი' : kind === 'key' ? 'ციფრული გასაღები' : 'სერვისი'
+  const kindLine = level ? null : kind === 'account' ? 'ანგარიში' : kind === 'skin' ? 'სკინი' : kind === 'item' ? 'ნივთი' : kind === 'key' ? 'ციფრული გასაღები' : 'სერვისი'
   // Keys are delivered on purchase; a service's delivery time depends on the package chosen.
   const delivery = kind === 'service' ? 'პაკეტის მიხედვით' : kind === 'key' ? 'მყისიერი' : deliveryTimeLabel(String(attrs.deliveryTime || 'მყისიერი'))
   const openDetail = (event: MouseEvent) => {
@@ -166,7 +166,13 @@ export default function ProductCard({ listing, sellerRank, sellerTier }: { listi
         </h3>
         <span className="pc-level">
           <img src="/assets/ui/level-bars.png" alt="" aria-hidden="true" />
-          {kindLine.replace('✪ ', '')}
+          {level ? (
+            <span>
+              <span>ლეველი</span> {count(level)}
+            </span>
+          ) : (
+            kindLine
+          )}
         </span>
 
         <div className="pc-seller">
