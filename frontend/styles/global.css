@@ -26206,3 +26206,27 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .site-footer-trust small { display: none; }
   .site-footer-trust li { align-items: center; }
 }
+
+/* Desktop header nav (owner 2026-11-28: "after search there is so big space"). The main sections sit
+   in the empty middle of the header; search narrows to make room. Below 1280px the header keeps its
+   old layout and the nav is hidden (sidebar + bottom nav cover it). */
+.topbar-nav { display: none; }
+@media (min-width: 1280px) {
+  .app-shell > .main-panel > .global-topbar:has(> .topbar-nav) { grid-template-columns: 42px minmax(220px, 400px) minmax(0, 1fr) auto; }
+  .global-topbar > .topbar-nav { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .topbar-nav a {
+    position: relative; height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px;
+    border: 1px solid transparent; border-radius: 10px; color: #aeb6c8; font-size: 13px; font-weight: 750;
+    white-space: nowrap; text-decoration: none; transition: color .15s, background .15s, border-color .15s;
+  }
+  .topbar-nav svg { width: 17px; height: 17px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+  .topbar-nav a:hover { color: #fff; background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .07); }
+  .topbar-nav a:hover svg { color: #ff59a9; opacity: 1; }
+  .topbar-nav a.active { color: #fff; background: rgba(255, 27, 132, .08); border-color: rgba(255, 38, 140, .32); box-shadow: inset 0 0 14px rgba(255, 27, 132, .07); }
+  .topbar-nav a.active svg { color: #ff59a9; opacity: 1; }
+  .topbar-nav a.active::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #ff2a8e, #b043ff); }
+}
+@media (min-width: 1280px) and (max-width: 1499px) {
+  .topbar-nav a { padding: 0 9px; gap: 6px; font-size: 12.5px; }
+  .topbar-nav a:nth-child(5) { display: none; }
+}
