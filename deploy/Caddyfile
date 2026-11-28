@@ -68,7 +68,19 @@
 	}
 
 	handle {
-		reverse_proxy frontend:3000
+		# Fail fast instead of queueing (2026-11-28 HTTP flood, ~1,500 req/s on "/" through Cloudflare):
+		# with Go's default 30 s dial timeout every flood request waited on the saturated Next.js
+		# server, Caddy hit its 768 MB cap and was OOM-killed four times in 90 s -> Cloudflare 522 for
+		# everyone. Now a request gives up after 2 s dialing / 5 s of retries (which also bridges the
+		# few seconds a frontend redeploy takes) and 30 s waiting for the first byte.
+		reverse_proxy frontend:3000 {
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 30s
+			}
+		}
 	}
 }
 
