@@ -59,12 +59,12 @@ const ICONS = {
 }
 
 // The desktop header's section links (same destinations as the sidebar's main items).
-const TOP_NAV: { label: string; href: string; icon: string; match: (p: string) => boolean }[] = [
-  { label: 'Marketplace', href: '/marketplace', icon: 'M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8L4 9Z|M8.5 9V7a3.5 3.5 0 0 1 7 0v2', match: (p) => p.startsWith('/marketplace') || p.startsWith('/listings') },
-  { label: 'Coaching', href: '/coaching', icon: 'M3 9l9-4 9 4-9 4-9-4Z|M7 11v4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V11|M21 9v5', match: (p) => p.startsWith('/coaching') },
-  { label: 'Tournaments', href: '/tournaments', icon: ICONS.tournaments, match: (p) => p.startsWith('/tournaments') },
-  { label: 'Services', href: '/services', icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.4-.4-2.3 2.5-2.5Z', match: (p) => p === '/services' || p.startsWith('/sell/services') },
-  { label: 'Steam Keys', href: '/steam-keys', icon: 'M15 4a5 5 0 1 1-4.6 7L4 17.4V20h3v-2h2v-2h2l1.4-1.4A5 5 0 0 1 15 4Z|M16 8h.01', match: (p) => p.startsWith('/steam-keys') },
+const TOP_NAV: { label: string; href: string; tone: string; icon: string; match: (p: string) => boolean }[] = [
+  { label: 'Marketplace', tone: 'pink', href: '/marketplace', icon: 'M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8L4 9Z|M8.5 9V7a3.5 3.5 0 0 1 7 0v2', match: (p) => p.startsWith('/marketplace') || p.startsWith('/listings') },
+  { label: 'Coaching', tone: 'cyan', href: '/coaching', icon: 'M3 9l9-4 9 4-9 4-9-4Z|M7 11v4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V11|M21 9v5', match: (p) => p.startsWith('/coaching') },
+  { label: 'Tournaments', tone: 'gold', href: '/tournaments', icon: ICONS.tournaments, match: (p) => p.startsWith('/tournaments') },
+  { label: 'Services', tone: 'violet', href: '/services', icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.4-.4-2.3 2.5-2.5Z', match: (p) => p === '/services' || p.startsWith('/sell/services') },
+  { label: 'Steam Keys', tone: 'blue', href: '/steam-keys', icon: 'M15 4a5 5 0 1 1-4.6 7L4 17.4V20h3v-2h2v-2h2l1.4-1.4A5 5 0 0 1 15 4Z|M16 8h.01', match: (p) => p.startsWith('/steam-keys') },
 ]
 
 function MenuIcon({ paths, circle }: { paths: string; circle?: [number, number, number] }) {
@@ -328,7 +328,7 @@ export default function Topbar({
         {TOP_NAV.map((item) => {
           const active = item.match(router.pathname)
           return (
-            <Link key={item.href} href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
+            <Link key={item.href} href={item.href} data-tone={item.tone} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {item.icon.split('|').map((d) => (
                   <path key={d} d={d} />

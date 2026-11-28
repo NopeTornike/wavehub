@@ -26293,3 +26293,53 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   :is(.marketplace-card.pc-card, .cl-card, .wt-card-lg, .wt-card-sm, .home-featured-card, .home-marketplace-game-card, .hs-card, .rc-card):hover::before { animation: none; --wh-light: 200deg; }
   :is(.home-featured-card, .home-marketplace-game-card, .wt-card-cover) img { transform: none !important; }
 }
+
+/* Header nav, colourful (owner 2026-11-28): each section has its own accent — Marketplace pink,
+   Coaching cyan, Tournaments gold, Services violet, Steam Keys blue — as a tinted pill with the icon
+   in a small glowing tile; hover lights the border and glow, the current page is a filled pill. */
+.topbar-nav a[data-tone='pink'] { --tn: 255, 46, 146; }
+.topbar-nav a[data-tone='cyan'] { --tn: 34, 211, 238; }
+.topbar-nav a[data-tone='gold'] { --tn: 251, 191, 36; }
+.topbar-nav a[data-tone='violet'] { --tn: 168, 85, 247; }
+.topbar-nav a[data-tone='blue'] { --tn: 96, 165, 250; }
+@media (min-width: 1280px) {
+  .global-topbar > .topbar-nav { gap: 7px; }
+  .topbar-nav a {
+    height: 38px; padding: 0 13px 0 5px; gap: 8px; color: #dfe4ef;
+    border: 1px solid rgba(var(--tn), .28); border-radius: 11px;
+    background: linear-gradient(180deg, rgba(var(--tn), .12), rgba(var(--tn), .04));
+  }
+  .topbar-nav svg {
+    box-sizing: content-box; width: 15px; height: 15px; padding: 6px; border-radius: 8px; opacity: 1;
+    color: rgb(var(--tn)); background: rgba(var(--tn), .16); box-shadow: inset 0 0 0 1px rgba(var(--tn), .3);
+  }
+  .topbar-nav a:hover {
+    color: #fff; transform: translateY(-1px);
+    border-color: rgba(var(--tn), .7);
+    background: linear-gradient(180deg, rgba(var(--tn), .2), rgba(var(--tn), .07));
+    box-shadow: 0 6px 20px rgba(var(--tn), .22), inset 0 0 12px rgba(var(--tn), .1);
+  }
+  .topbar-nav a:hover svg { color: rgb(var(--tn)); box-shadow: inset 0 0 0 1px rgba(var(--tn), .55), 0 0 12px rgba(var(--tn), .45); }
+  .topbar-nav a.active {
+    color: #fff; border-color: rgba(var(--tn), .85);
+    background: linear-gradient(135deg, rgba(var(--tn), .42), rgba(var(--tn), .16));
+    box-shadow: 0 0 22px rgba(var(--tn), .3), inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .topbar-nav a.active svg { color: #fff; background: rgba(var(--tn), .55); box-shadow: 0 0 14px rgba(var(--tn), .55); }
+  .topbar-nav a.active::after { display: none; }
+}
+@media (min-width: 1280px) and (max-width: 1499px) {
+  .topbar-nav a { padding: 0 11px 0 4px; gap: 7px; }
+}
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .topbar-nav a { padding: 0 12px; }
+}
+
+/* Language switcher: no grey tap rectangle over it on phones, and the chosen language is one
+   filled pill instead of an outlined box inside the outer box. */
+.language-switcher, .language-switcher * { -webkit-tap-highlight-color: transparent; }
+.language-switcher-header .language-switcher-options button:focus:not(:focus-visible) { outline: none; }
+.language-switcher-header .language-switcher-options button.is-active {
+  color: #fff !important; background: linear-gradient(135deg, #ff2a8e, #b043ff) !important; box-shadow: 0 0 12px rgba(255, 42, 142, .35) !important;
+}
+.language-switcher-header .language-switcher-options button:not(.is-active):hover { color: #fff; background: rgba(255, 255, 255, .06); }
