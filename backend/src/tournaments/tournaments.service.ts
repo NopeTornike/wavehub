@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InjectRepository } from '@nestjs/typeorm';
 import { assertGameInScope, type StaffScope } from '../admin/staff-scope';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { AdminRole, brBracket, brMatchPoints, brMatchTeams, NotificationType, TournamentMatchStage, TournamentMatchStatus, TournamentStatus, TournamentTeamStatus, UserStatus } from '@wavehub/shared-types';
+import { AdminRole, brBracket, ConsentKind, isPaidTournament, brMatchPoints, brMatchTeams, NotificationType, TournamentMatchStage, TournamentMatchStatus, TournamentStatus, TournamentTeamStatus, UserStatus } from '@wavehub/shared-types';
 import type {
   AdminTournamentMatch,
   MatchRoomSide,
@@ -35,6 +35,7 @@ import { StorageService } from '../storage/storage.service';
 import { User } from '../users/user.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { personName } from '../common/person-name';
+import { assertAdultPlayers, recordConsent, tbilisiToday } from '../compliance/consent.util';
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -451,8 +452,13 @@ export class TournamentsService {
     const inGameName = dto.inGameName.trim();
     const inGameId = dto.inGameId.trim();
     if (!inGameName || !inGameId) throw new BadRequestException('Enter your in-game name and ID');
+    const paid = this.requirePaidConsents(tournament, dto);
     await this.registerLocked(tournamentId, userId, 1, async (manager) => {
       const user = await manager.findOneOrFail(User, { where: { id: userId } });
+      if (paid) {
+        assertAdultPlayers([user], tbilisiToday());
+        await this.recordPaidConsents(manager, [userId], tournamentId);
+      }
       const team = await manager.save(
         manager.create(TournamentTeam, {
           tournamentId,
@@ -485,6 +491,7 @@ export class TournamentsService {
     if (new Set(entries.map((e) => e.inGameName.toLowerCase())).size !== entries.length) {
       throw new BadRequestException('Player names must be different');
     }
+    const paid = this.requirePaidConsents(tournament, dto);
     let teamId = '';
     let teammates: User[] = [];
     await this.registerLocked(tournamentId, userId, teamSize, async (manager) => {
@@ -499,6 +506,11 @@ export class TournamentsService {
       }
       const captainIndex = users.findIndex((u) => u.id === userId);
       if (captainIndex < 0) throw new BadRequestException('Add yourself to the team — the captain plays too');
+      if (paid) {
+        // Every player, not just the captain, must be 18+ by their account's date of birth.
+        assertAdultPlayers(users, tbilisiToday());
+        await this.recordPaidConsents(manager, users.map((u) => u.id), tournamentId);
+      }
       const taken = await manager.find(TournamentTeamMember, {
         where: { tournamentId, userId: In(users.map((u) => u.id)) },
         relations: { user: true },
@@ -548,6 +560,22 @@ export class TournamentsService {
       { game: { area: 'tournaments', gameId: tournament.gameId } },
     );
     return this.toPublicTeam(team, true);
+  }
+
+  // Round 10: a paid tournament needs both ticks from whoever registers; returns whether it's paid.
+  private requirePaidConsents(tournament: Tournament, dto: { ageConsent?: boolean; rulesConsent?: boolean }): boolean {
+    if (!isPaidTournament(tournament.details)) return false;
+    if (dto.ageConsent !== true || dto.rulesConsent !== true) {
+      throw new BadRequestException('Paid tournaments: confirm you are 18+ and accept the tournament rules');
+    }
+    return true;
+  }
+
+  // The registrant confirmed on behalf of the team; each player gets the age row (their DOB was
+  // checked), and the registrant also gets the rules row.
+  private async recordPaidConsents(manager: EntityManager, userIds: string[], tournamentId: string): Promise<void> {
+    for (const id of userIds) await recordConsent(manager, id, ConsentKind.TournamentAge, { tournamentId });
+    for (const id of userIds) await recordConsent(manager, id, ConsentKind.TournamentRules, { tournamentId });
   }
 
   // Best-effort: a failed notification never undoes the registration.

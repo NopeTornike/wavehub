@@ -4,6 +4,9 @@ import { ListingStatus, ListingType, OrderStatus } from '@wavehub/shared-types';
 import { Order } from './order.entity';
 import { OrdersService } from './orders.service';
 
+// Consent rows are covered by the e2e suite; here the transaction manager is a bare fake.
+jest.mock('../compliance/consent.util', () => ({ ...jest.requireActual('../compliance/consent.util'), recordConsent: jest.fn() }));
+
 // Fake repositories following the same pattern as listings.service.spec.ts — enough surface for
 // the constructor plus the pre-transaction validation guard clauses in `purchase()`, which is
 // where most of the real business-rule bugs would hide (wrong listing type accepted, missing price

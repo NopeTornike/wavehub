@@ -179,6 +179,6 @@ export class TeamFinderController {
   @Throttle(CREATE_THROTTLE)
   @UseGuards(AuthGuard, VerifiedEmailGuard)
   register(@CurrentUserId() userId: string, @Body() dto: TeamFinderRegisterDto) {
-    return this.finder.registerTournament(userId, dto.tournamentId);
+    return this.finder.registerTournament(userId, dto.tournamentId, { ageConsent: dto.ageConsent, rulesConsent: dto.rulesConsent });
   }
 }

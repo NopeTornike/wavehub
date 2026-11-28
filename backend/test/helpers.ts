@@ -47,6 +47,19 @@ let ipCounter = 1;
 // security.e2e-spec.ts's PII/secret-leak sweep).
 export const recordedResponses: { method: string; path: string; status: number; body: any }[] = [];
 
+// Round 10 made consent ticks required on purchase, receipt and publish. Most specs aren't about
+// consent, so the client adds the flag unless the body already sets it (dedicated tests in
+// compliance.e2e-spec use `postRaw`).
+function withConsents(path: string, body: unknown): unknown {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const b = body as Record<string, unknown>;
+  const bare = path.split('?')[0];
+  if (bare === '/orders' && !('deliveryConsent' in b)) return { ...b, deliveryConsent: true };
+  if (/^\/orders\/[^/]+\/accept$/.test(bare) && !('receiptConsent' in b)) return { ...b, receiptConsent: true };
+  if (bare === '/listings' && !('sellerTermsConsent' in b)) return { ...b, sellerTermsConsent: true };
+  return body;
+}
+
 // A cookie-jar HTTP client for one user. Every client gets a unique X-Forwarded-For so the
 // per-IP throttles never collide between users.
 export class Client {
@@ -102,7 +115,9 @@ export class Client {
   }
 
   get = (path: string) => this.request('GET', path);
-  post = (path: string, body?: unknown) => this.request('POST', path, body ?? {});
+  post = (path: string, body?: unknown) => this.request('POST', path, withConsents(path, body ?? {}));
+  // The same POST without the automatic round-10 consent flags — for tests that check the 400.
+  postRaw = (path: string, body?: unknown) => this.request('POST', path, body ?? {});
   patch = (path: string, body?: unknown) => this.request('PATCH', path, body ?? {});
   del = (path: string) => this.request('DELETE', path);
 }
@@ -126,6 +141,9 @@ export async function registerUser(ctx: E2eApp, prefix = 'user'): Promise<TestUs
     firstName: 'Test',
     lastName: 'User',
     password,
+    // Round 10: adults by default; specs that need a minor or a missing DOB update the row.
+    dateOfBirth: '1995-06-15',
+    acceptTerms: true,
   });
   if (reg.status >= 300) throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
   const email = [...ctx.sentEmails].reverse().find((e) => e.to === `${username}@example.com`);

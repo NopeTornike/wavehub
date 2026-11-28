@@ -3,7 +3,8 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, LessThanOrEqual, Repository } from 'typeorm';
-import { AdminRole, KeyInventoryStatus, ListingStatus, ListingType, NotificationType, OrderStatus, UserStatus, MessageType } from '@wavehub/shared-types';
+import { AdminRole, KeyInventoryStatus, ListingStatus, ListingType, NotificationType, OrderStatus, UserStatus, MessageType, ConsentKind } from '@wavehub/shared-types';
+import { recordConsent } from '../compliance/consent.util';
 import type { AdminOrderPage, AdminOrderParty, OrderQuote, PublicOrderDetail, PublicOrderSummary } from '@wavehub/shared-types';
 import { Order } from './order.entity';
 import { OrderDeliveryFile } from './order-delivery-file.entity';
@@ -212,6 +213,8 @@ export class OrdersService {
         deliveryDueAt: deliveryTimeDays ? new Date(now.getTime() + deliveryTimeDays * 86_400_000) : null,
       });
       const saved = await manager.save(order);
+      // Round 10: the buyer agreed that delivery starts right away (versioned consent record).
+      await recordConsent(manager, buyerId, ConsentKind.DigitalDelivery, { orderId: saved.id });
 
       // The race-safe stock claim: lock exactly one `available` row for this listing (skipping any
       // row a concurrent purchase already has locked, rather than waiting on it) and flip it to
@@ -409,10 +412,12 @@ export class OrdersService {
     return saved;
   }
 
+  // `receiptConsent` (round 10): the buyer confirmed they checked the product, have access and it
+  // matches the description — required (the DTO refuses false); stored with its version.
   async acceptDelivery(buyerId: string, orderId: string): Promise<Order> {
     const order = await this.getOrderAsBuyer(buyerId, orderId);
     assertValidTransition(order.status, OrderStatus.Completed);
-    return this.completeOrder(order);
+    return this.completeOrder(order, buyerId);
   }
 
   async cancelByBuyer(buyerId: string, orderId: string): Promise<Order> {
@@ -580,9 +585,10 @@ export class OrdersService {
     }
   }
 
-  private async completeOrder(order: Order): Promise<Order> {
+  private async completeOrder(order: Order, receiptConsentBy?: string): Promise<Order> {
     const saved = await this.dataSource.transaction(async (manager) => {
       await this.lockOrderExpecting(manager, order);
+      if (receiptConsentBy) await recordConsent(manager, receiptConsentBy, ConsentKind.OrderReceipt, { orderId: order.id });
       await this.wallet.releaseSellerEarnings(
         order.sellerId,
         order.id,

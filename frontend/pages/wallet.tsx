@@ -30,7 +30,7 @@ const WITHDRAW_METHOD_LABELS: Record<WithdrawMethod, string> = {
 
 const WITHDRAW_STATUS: Record<WithdrawStatus, [string, string]> = {
   [WithdrawStatus.Pending]: ['მოლოდინში', 'pending'],
-  [WithdrawStatus.Processing]: ['მუშავდება', 'pending'],
+  [WithdrawStatus.Processing]: ['განხილვაშია', 'pending'],
   [WithdrawStatus.Completed]: ['შესრულებული', 'completed'],
   [WithdrawStatus.Rejected]: ['უარყოფილი', 'failed'],
   [WithdrawStatus.Cancelled]: ['გაუქმებული', 'failed'],
@@ -183,7 +183,12 @@ export default function Wallet() {
     }
     setWithdrawBusy(true)
     try {
-      await api.requestWithdrawal({ amountWaveCoin: withdrawAmount, method: withdrawMethod, payoutDetails })
+      // Round 10 (owner): bank transfers send the typed holder / IBAN / bank fields.
+      await api.requestWithdrawal(
+        withdrawMethod === WithdrawMethod.BankTransfer
+          ? { amountWaveCoin: withdrawAmount, method: withdrawMethod, accountHolderName: payoutDetails.accountHolderName ?? '', iban: payoutDetails.iban ?? '', bankName: payoutDetails.bankName ?? '' }
+          : { amountWaveCoin: withdrawAmount, method: withdrawMethod, payoutDetails },
+      )
       setPayoutDetails({})
       setWithdrawStatus({ kind: 'success', text: 'მოთხოვნა გაიგზავნა — მას ადმინისტრაცია დაამუშავებს.' })
       loadWalletData()
@@ -213,9 +218,9 @@ export default function Wallet() {
   const payoutFields =
     withdrawMethod === WithdrawMethod.BankTransfer
       ? [
-          { key: 'accountHolder', label: 'ანგარიშის მფლობელი' },
-          { key: 'iban', label: 'IBAN' },
-          { key: 'swift', label: 'SWIFT' },
+          { key: 'accountHolderName', label: 'ანგარიშის მფლობელის სახელი და გვარი' },
+          { key: 'iban', label: 'IBAN (მაგ. GE29NB0000000101904917)' },
+          { key: 'bankName', label: 'ბანკის დასახელება' },
         ]
       : [{ key: 'email', label: 'ელფოსტა' }]
 
@@ -446,7 +451,7 @@ export default function Wallet() {
                 <article key={request.id} className="wallet-transaction-card" data-type="debit" data-status={tone}>
                   <span className={`wallet-transaction-icon ${tone}`}>↥</span>
                   <div className="wallet-transaction-copy">
-                    <strong>{WITHDRAW_METHOD_LABELS[request.method]}</strong>
+                    <strong>{WITHDRAW_METHOD_LABELS[request.method]}{request.iban ? ` · ${request.iban}` : ''}</strong>
                     <span>
                       {request.adminNote ||
                         (request.status === WithdrawStatus.Pending ? (
@@ -458,7 +463,7 @@ export default function Wallet() {
                         ))}
                     </span>
                   </div>
-                  <span className="wallet-transaction-reference">{request.id.slice(0, 8)}</span>
+                  <span className="wallet-transaction-reference" title={request.bankTransactionRef ? 'ბანკის ტრანზაქციის ნომერი' : undefined}>{request.bankTransactionRef || request.id.slice(0, 8)}</span>
                   <time className="wallet-transaction-date" dateTime={request.createdAt}>
                     {formatDateTime(request.createdAt)}
                   </time>

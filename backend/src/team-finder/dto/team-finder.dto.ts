@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { TEAM_FINDER_ROLES } from '@wavehub/shared-types';
 import type { TeamFinderRole, TeamFinderTeamStatus } from '@wavehub/shared-types';
 
@@ -118,6 +118,15 @@ export class TeamFinderMessageDto {
 export class TeamFinderRegisterDto {
   @IsUUID()
   tournamentId: string;
+
+  // Paid tournaments only (round 10) — passed through to TournamentsService.registerTeam.
+  @IsOptional()
+  @IsBoolean()
+  ageConsent?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  rulesConsent?: boolean;
 }
 
 export class TeamFinderListQueryDto {

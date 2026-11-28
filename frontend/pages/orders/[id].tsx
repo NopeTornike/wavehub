@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { PublicDispute, PublicMessage, PublicOrderDetail } from '@wavehub/shared-types'
-import { AdminRole, DisputeResolution, DisputeStatus, ListingType, MessageType, OrderStatus } from '@wavehub/shared-types'
+import { AdminRole, ConsentKind, DisputeResolution, DisputeStatus, ListingType, MessageType, OrderStatus } from '@wavehub/shared-types'
+import ConsentCheck from '../../components/ConsentCheck'
 import Layout from '../../components/Layout'
 import OrderReview from '../../components/OrderReview'
 import { api, errorMessage } from '../../lib/api'
@@ -72,6 +73,7 @@ export default function OrderDetail() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
+  const [receiptConsent, setReceiptConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   const [revealError, setRevealError] = useState('')
@@ -743,10 +745,13 @@ export default function OrderDetail() {
                 </button>
               )}
               {isBuyer && order.status === OrderStatus.Delivered && (
-                <button type="button" className="od-btn primary" disabled={busy} onClick={() => runAction(() => api.acceptDelivery(order.id))}>
-                  <img src="/assets/ui/check-circle-light.png" alt="" aria-hidden="true" />
-                  მიღების დადასტურება
-                </button>
+                <div className="od-accept">
+                  <ConsentCheck kind={ConsentKind.OrderReceipt} checked={receiptConsent} onChange={setReceiptConsent} disabled={busy} />
+                  <button type="button" className="od-btn primary" disabled={busy || !receiptConsent} onClick={() => runAction(() => api.acceptDelivery(order.id, true))}>
+                    <img src="/assets/ui/check-circle-light.png" alt="" aria-hidden="true" />
+                    მიღების დადასტურება
+                  </button>
+                </div>
               )}
               {isBuyer && order.status === OrderStatus.Delivered && !isKey && (
                 <form
@@ -798,7 +803,7 @@ export default function OrderDetail() {
                 {isBuyer ? 'გამყიდველისთვის მესიჯის გაგზავნა' : 'მყიდველისთვის მესიჯის გაგზავნა'}
                 <span aria-hidden="true">›</span>
               </button>
-              <Link className="od-cta ghost" href="/support/chat">
+              <Link className="od-cta ghost" href={`/support/chat?order=${encodeURIComponent(order.orderNumber)}`}>
                 <img src="/assets/ui/headset.png" alt="" aria-hidden="true" />
                 მხარდაჭერა
                 <span aria-hidden="true">›</span>

@@ -11,7 +11,8 @@ import { RequireAdminRole } from '../admin/require-admin-role.decorator';
 import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { WalletService } from '../wallet/wallet.service';
-import { SetAdminRoleDto, SetProfileTitleDto, WalletAdjustmentDto, WalletZeroDto } from './dto/admin-user-powers.dto';
+import { SetAdminRoleDto, SetProfileTitleDto, SetUserComplianceDto, WalletAdjustmentDto, WalletZeroDto } from './dto/admin-user-powers.dto';
+import { validDateOfBirth } from '../compliance/compliance.service';
 import { PlatformSettingsService } from '../settings/platform-settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -183,6 +184,32 @@ export class AdminUsersController {
       metadata: { from: before.profileTitleByStaff ? before.profileTitle : null, to: dto.title },
     });
     return user;
+  }
+
+  // Round 10 (owner): seller type (private / business / WaveHubX official) and its verification,
+  // the payout identity status, and a date-of-birth correction. User-management roles, audited.
+  @Post(':id/compliance')
+  @HttpCode(HttpStatus.OK)
+  @RequireAdminRole(...USER_SUSPEND_ROLES)
+  async setCompliance(
+    @CurrentUserId() adminId: string,
+    @CurrentAdminRole() adminRole: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetUserComplianceDto,
+  ) {
+    const { reason, ...patch } = dto;
+    if (patch.dateOfBirth !== undefined) patch.dateOfBirth = validDateOfBirth(patch.dateOfBirth);
+    const { before, after } = await this.users.setComplianceByStaff(id, patch);
+    const pick = (u: typeof before) => ({ sellerType: u.sellerType, sellerTypeVerified: u.sellerTypeVerified, identityStatus: u.identityStatus, dateOfBirth: u.dateOfBirth });
+    await this.audit.log({
+      adminId,
+      adminRole,
+      action: 'user.set_compliance',
+      entityType: 'user',
+      entityId: id,
+      metadata: { reason: reason.trim(), from: pick(before), to: pick(after) },
+    });
+    return after;
   }
 
   // Admin dashboard (owner 2026-10-15): how many accounts exist and how many registered today

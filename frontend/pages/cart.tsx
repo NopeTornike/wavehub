@@ -87,7 +87,7 @@ export default function CartPage() {
       const result: Result = { listingId: line.listingId, title: line.title, orderIds: [] }
       for (let unit = 0; unit < line.quantity; unit += 1) {
         try {
-          const order = await api.purchase({ listingId: line.listingId })
+          const order = await api.purchase({ listingId: line.listingId, deliveryConsent: true })
           result.orderIds.push(order.id)
         } catch (err) {
           result.error = errorMessage(err, 'შეკვეთა ვერ შეიქმნა.')

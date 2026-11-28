@@ -76,29 +76,33 @@ export function TfHero({ step, title = 'TEAM FINDER', children }: { step: 1 | 2 
   )
 }
 
+// Round 10 (owner): the whole Team Finder picture — every number is a live count from the server.
 export function QuickStats({ stats }: { stats: TeamFinderStats | null }) {
   if (!stats) return null
+  const tiles: Array<{ icon: string; label: string; value: number }> = [
+    { icon: 'user', label: 'რეგისტრირებული მოთამაშე', value: stats.totalPlayers },
+    { icon: 'search', label: 'ეძებს გუნდს', value: stats.activePlayers },
+    { icon: 'shieldCheck', label: 'FACEIT-ით შემოწმებული', value: stats.verifiedPlayers },
+    { icon: 'users', label: 'შექმნილი გუნდი', value: stats.teamsCreated },
+    { icon: 'target', label: 'გუნდი ეძებს წევრებს', value: stats.recruitingTeams },
+    { icon: 'checkCircle', label: 'სრული გუნდი (5/5)', value: stats.completeTeams },
+    { icon: 'crosshair', label: 'მოთამაშე გუნდში', value: stats.playersInTeams },
+    { icon: 'flag', label: 'ღია მოწვევა / მოთხოვნა', value: stats.pendingInvites },
+    { icon: 'trophy', label: 'ტურნირზე დარეგისტრირებული გუნდი', value: stats.registeredInTournaments },
+  ]
   return (
     <section className="tf-card tf-stats">
       <h3>
-        <TIcon name="chart" /> სწრაფი სტატისტიკა
+        <TIcon name="chart" /> Team Finder სტატისტიკა
       </h3>
-      <ul>
-        <li>
-          <TIcon name="user" />
-          <span>აქტიური მოთამაშე</span>
-          <b>{stats.activePlayers}</b>
-        </li>
-        <li>
-          <TIcon name="search" />
-          <span>გუნდი ეძებს წევრებს</span>
-          <b>{stats.recruitingTeams}</b>
-        </li>
-        <li>
-          <TIcon name="users" />
-          <span>სრული გუნდი</span>
-          <b>{stats.completeTeams}</b>
-        </li>
+      <ul className="tf-stats-grid">
+        {tiles.map((t) => (
+          <li key={t.label}>
+            <TIcon name={t.icon} />
+            <b>{t.value}</b>
+            <span>{t.label}</span>
+          </li>
+        ))}
       </ul>
     </section>
   )

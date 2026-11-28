@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { ItemAttributes, PublicCategory } from '@wavehub/shared-types'
+import { ConsentKind } from '@wavehub/shared-types'
+import ConsentCheck from './ConsentCheck'
 import { api, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { canPublishSteam } from '../lib/roles'
@@ -90,6 +92,7 @@ export default function SellerModal({ open, onClose }: { open: boolean; onClose:
   // line sits at the bottom of a very long form, so a seller never saw it and re-submitted).
   const [published, setPublished] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [sellerConsent, setSellerConsent] = useState(false)
   // A publish that failed part-way (e.g. a photo upload refused) leaves its draft here, so pressing
   // Publish again continues that listing instead of creating another copy — a seller once ended up
   // with the same post 10 times this way (2026-10-07). `uploaded` remembers which photos made it.
@@ -262,6 +265,7 @@ export default function SellerModal({ open, onClose }: { open: boolean; onClose:
     const priceValue = Math.floor(Number(price))
     const levelValue = Math.floor(Number(accountLevel))
     if (!game) return setStatus({ kind: 'error', text: 'აირჩიეთ თამაში.' })
+    if (!sellerConsent) return setStatus({ kind: 'error', text: 'დაადასტურეთ გაყიდვის უფლება და გამყიდველის პირობები.' })
     if (title.trim().length < 5) return setStatus({ kind: 'error', text: 'სათაური მინიმუმ 5 სიმბოლო უნდა იყოს.' })
     if (!Number.isFinite(priceValue) || priceValue < 1) return setStatus({ kind: 'error', text: 'მიუთითეთ სწორი ფასი.' })
     if (isAccount && (!Number.isFinite(levelValue) || levelValue < 1)) return setStatus({ kind: 'error', text: 'მიუთითეთ ანგარიშის დონე.' })
@@ -311,6 +315,7 @@ export default function SellerModal({ open, onClose }: { open: boolean; onClose:
           description: description.trim(),
           priceWaveCoin: priceValue,
           attributes,
+          sellerTermsConsent: true,
         })
         draft = { id: created.id, uploaded: new WeakSet<File>() }
         pendingDraft.current = draft
@@ -686,11 +691,12 @@ export default function SellerModal({ open, onClose }: { open: boolean; onClose:
           <p className={`seller-status${status.kind ? ` ${status.kind}` : ''}`} id="sellerStatus" aria-live="polite" role={status.kind === 'error' ? 'alert' : undefined}>
             {status.text}
           </p>
+          <ConsentCheck kind={ConsentKind.SellerListing} checked={sellerConsent} onChange={setSellerConsent} disabled={submitting} />
           <div className="seller-modal-actions listing-builder-actions">
             <button className="secondary-seller-action" id="sellerCancelButton" type="button" onClick={onClose}>
               გაუქმება
             </button>
-            <button className="seller-submit-button" type="submit" disabled={submitting}>
+            <button className="seller-submit-button" type="submit" disabled={submitting || !sellerConsent}>
               {submitting ? 'იგზავნება…' : 'განცხადების გამოქვეყნება'}
             </button>
           </div>

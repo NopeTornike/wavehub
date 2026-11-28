@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'crypto';
-import { NotificationType, UserStatus } from '@wavehub/shared-types';
+import { ConsentKind, NotificationType, TERMS_VERSION, UserStatus } from '@wavehub/shared-types';
+import { recordConsent } from '../compliance/consent.util';
 import { User } from '../users/user.entity';
 import { EmailVerificationToken } from './email-verification-token.entity';
 import { PasswordResetToken } from './password-reset-token.entity';
@@ -88,6 +89,8 @@ export class AuthService {
     firstName: string;
     lastName: string;
     password: string;
+    dateOfBirth?: string;
+    acceptTerms?: boolean;
   }): Promise<User> {
     const username = payload.username.trim().toLowerCase();
     const email = payload.email.trim().toLowerCase();
@@ -111,8 +114,19 @@ export class AuthService {
       status: UserStatus.PendingVerification,
     });
 
+    // Round 10: date of birth + terms accepted at sign-up (validated by the controller first).
+    const consented = Boolean(payload.dateOfBirth && payload.acceptTerms);
+    if (consented) {
+      user.dateOfBirth = payload.dateOfBirth!;
+      user.termsVersion = TERMS_VERSION;
+    }
+
     try {
       const saved = await this.users.save(user);
+      if (consented) {
+        await recordConsent(this.users.manager, saved.id, ConsentKind.Terms);
+        await recordConsent(this.users.manager, saved.id, ConsentKind.ProfileAccuracy);
+      }
       await this.sendEmailVerification(saved);
       await this.welcome(saved);
       return saved;

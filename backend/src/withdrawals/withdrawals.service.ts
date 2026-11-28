@@ -1,7 +1,7 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, In, Repository } from 'typeorm';
-import { DisputeStatus, NotificationType, WithdrawStatus } from '@wavehub/shared-types';
+import { DisputeStatus, IdentityStatus, NotificationType, WithdrawMethod, WithdrawStatus } from '@wavehub/shared-types';
 import type { AdminWithdrawRequestSummary, PublicWalletBalance, PublicWithdrawRequest } from '@wavehub/shared-types';
 import { WithdrawRequest } from './withdraw-request.entity';
 import { Dispute } from '../disputes/dispute.entity';
@@ -12,10 +12,25 @@ import { roundMoney } from '../wallet/money';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PlatformSettingsService } from '../settings/platform-settings.service';
 import { withTransactionRetry } from '../wallet/transaction-retry.util';
+import { User } from '../users/user.entity';
+
+// IBAN: strip spaces, upper-case, then the ISO 13616 mod-97 check (move the first four characters
+// to the end, letters → 10..35, remainder must be 1). Returns the normalised IBAN or null.
+export function normalizeIban(raw: string): string | null {
+  const iban = raw.replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/.test(iban)) return null;
+  const moved = iban.slice(4) + iban.slice(0, 4);
+  let remainder = 0;
+  for (const ch of moved) {
+    const digits = ch >= 'A' && ch <= 'Z' ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const d of digits) remainder = (remainder * 10 + Number(d)) % 97;
+  }
+  return remainder === 1 ? iban : null;
+}
 
 const STATUS_LABELS_KA: Record<WithdrawStatus, string> = {
   [WithdrawStatus.Pending]: 'მოლოდინში',
-  [WithdrawStatus.Processing]: 'მუშავდება',
+  [WithdrawStatus.Processing]: 'განხილვაშია',
   [WithdrawStatus.Completed]: 'შესრულებულია',
   [WithdrawStatus.Rejected]: 'უარყოფილია',
   [WithdrawStatus.Cancelled]: 'გაუქმებულია',
@@ -54,6 +69,13 @@ export class WithdrawalsService {
       throw new ForbiddenException('Withdrawals are blocked while you have an active dispute');
     }
 
+    let bank: { accountHolderName: string; iban: string; bankName: string } | null = null;
+    if (dto.method === WithdrawMethod.BankTransfer) {
+      const iban = normalizeIban(dto.iban ?? '');
+      if (!iban) throw new BadRequestException('Enter a valid IBAN');
+      bank = { accountHolderName: (dto.accountHolderName ?? '').trim(), iban, bankName: (dto.bankName ?? '').trim() };
+    }
+
     const summary = await this.wallet.getBalanceSummary(sellerId);
     if (dto.amountWaveCoin > summary.availableToWithdraw) {
       throw new ForbiddenException('Requested amount exceeds your available balance');
@@ -63,11 +85,17 @@ export class WithdrawalsService {
       // Lock the seller's row before the request insert's FK takes a shared lock on it — see
       // WalletService.lockAccount (prevents same-user 40P01 deadlocks).
       await this.wallet.lockAccount(sellerId, manager);
+      // Identity status as it was when the request was made — staff see both it and today's.
+      const seller = await manager.findOne(User, { where: { id: sellerId }, select: { id: true, identityStatus: true } });
       const request = manager.create(WithdrawRequest, {
         sellerId,
         amountWaveCoin: dto.amountWaveCoin,
         method: dto.method,
-        payoutDetails: dto.payoutDetails,
+        payoutDetails: bank ? {} : (dto.payoutDetails ?? {}),
+        accountHolderName: bank?.accountHolderName ?? null,
+        iban: bank?.iban ?? null,
+        bankName: bank?.bankName ?? null,
+        identityStatusAtRequest: (seller?.identityStatus as IdentityStatus) ?? IdentityStatus.Unverified,
         status: WithdrawStatus.Pending,
       });
       const savedRequest = await manager.save(request);
@@ -85,23 +113,53 @@ export class WithdrawalsService {
     return rows.map((row) => this.toPublic(row));
   }
 
-  // Backs the admin `GET withdrawals/pending` route — `process()` below (Super Admin only) has
-  // existed since Phase 9 but had no matching "what's waiting for me" query, same gap as every
-  // other admin action added ahead of its own list endpoint.
+  // Backs the admin `GET withdrawals/pending` route: the open queue — Pending and Processing
+  // ("under review", round 10), oldest first.
   async listPending(): Promise<AdminWithdrawRequestSummary[]> {
     const rows = await this.withdrawals.find({
-      where: { status: WithdrawStatus.Pending },
+      where: { status: In([WithdrawStatus.Pending, WithdrawStatus.Processing]) },
       relations: ['seller'],
       order: { createdAt: 'ASC' },
     });
+    return this.toAdminRows(rows);
+  }
+
+  // Round 10 (owner): transfer history — processed requests (completed / rejected / cancelled),
+  // newest first, with who processed them and the bank transaction number.
+  async listHistory(limit = 200): Promise<AdminWithdrawRequestSummary[]> {
+    const rows = await this.withdrawals.find({
+      where: { status: In([WithdrawStatus.Completed, WithdrawStatus.Rejected, WithdrawStatus.Cancelled]) },
+      relations: ['seller'],
+      order: { processedAt: 'DESC', createdAt: 'DESC' },
+      take: Math.min(Math.max(limit, 1), 500),
+    });
+    return this.toAdminRows(rows);
+  }
+
+  private async toAdminRows(rows: WithdrawRequest[]): Promise<AdminWithdrawRequestSummary[]> {
+    const staffIds = [...new Set(rows.map((r) => r.processedBy).filter((id): id is string => !!id))];
+    const staff = staffIds.length
+      ? await this.dataSource.getRepository(User).find({ where: { id: In(staffIds) }, select: { id: true, username: true } })
+      : [];
+    const staffName = new Map(staff.map((u) => [u.id, u.username]));
     return rows.map((row) => ({
       id: row.id,
       sellerId: row.sellerId,
       sellerUsername: row.seller.username,
+      sellerName: [row.seller.firstName, row.seller.lastName].filter(Boolean).join(' ') || null,
       amountWaveCoin: row.amountWaveCoin,
       method: row.method,
-      payoutDetails: row.payoutDetails,
+      payoutDetails: row.payoutDetails ?? {},
+      accountHolderName: row.accountHolderName ?? null,
+      iban: row.iban ?? null,
+      bankName: row.bankName ?? null,
+      identityStatusAtRequest: (row.identityStatusAtRequest as IdentityStatus) ?? null,
+      identityStatus: (row.seller.identityStatus as IdentityStatus) ?? IdentityStatus.Unverified,
       status: row.status,
+      adminNote: row.adminNote ?? null,
+      bankTransactionRef: row.bankTransactionRef ?? null,
+      processedByUsername: row.processedBy ? staffName.get(row.processedBy) ?? null : null,
+      processedAt: row.processedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     }));
   }
@@ -122,19 +180,25 @@ export class WithdrawalsService {
   // does no role checking. `Rejected` reverses the held funds back to the seller; `Processing`
   // and `Completed` are administrative status updates only — the money already left the seller's
   // spendable balance the moment the request was created.
-  async process(adminId: string, id: string, status: WithdrawStatus, note?: string): Promise<PublicWithdrawRequest> {
+  async process(adminId: string, id: string, status: WithdrawStatus, note?: string, bankTransactionRef?: string): Promise<PublicWithdrawRequest> {
     const request = await this.withdrawals.findOne({ where: { id } });
     if (!request) {
       throw new NotFoundException('Withdrawal request not found');
     }
     assertValidTransition(request.status, status);
+    const ref = bankTransactionRef?.trim() || null;
+    if (status === WithdrawStatus.Completed && request.method === WithdrawMethod.BankTransfer && !ref) {
+      throw new BadRequestException('Enter the bank transaction number to complete a bank transfer');
+    }
 
     await this.dataSource.transaction(async (manager) => {
       await manager.update(WithdrawRequest, id, {
         status,
         adminNote: note ?? null,
+        ...(status === WithdrawStatus.Completed && ref ? { bankTransactionRef: ref } : {}),
         processedBy: adminId,
-        processedAt: new Date(),
+        // "Under review" isn't a final decision: it records who picked it up, not a processed time.
+        processedAt: status === WithdrawStatus.Processing ? null : new Date(),
       });
       if (status === WithdrawStatus.Rejected) {
         await this.wallet.reverseWithdrawal(request.sellerId, request.amountWaveCoin, id, manager);
@@ -210,8 +274,17 @@ export class WithdrawalsService {
       method: request.method,
       status: request.status,
       adminNote: request.adminNote,
+      accountHolderName: request.accountHolderName ?? null,
+      iban: request.iban ? maskIban(request.iban) : null,
+      bankName: request.bankName ?? null,
+      bankTransactionRef: request.bankTransactionRef ?? null,
       createdAt: request.createdAt.toISOString(),
       processedAt: request.processedAt?.toISOString() ?? null,
     };
   }
+}
+
+// The seller's own list shows the IBAN's country + last four only (it's on their screen, maybe shared).
+export function maskIban(iban: string): string {
+  return iban.length <= 8 ? iban : `${iban.slice(0, 4)} •••• ${iban.slice(-4)}`;
 }

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import type { MyReviewLikes, OrderQuote, PublicListingDetail, PublicReview } from '@wavehub/shared-types'
-import { AdminRole, ListingType } from '@wavehub/shared-types'
+import { AdminRole, ListingType, SELLER_TYPE_LABELS, SellerType } from '@wavehub/shared-types'
 import Layout from '../../components/Layout'
 import PurchaseConfirmModal from '../../components/PurchaseConfirmModal'
 import SteamGameDetail from '../../components/SteamGameDetail'
@@ -261,6 +261,7 @@ export default function ListingDetail() {
         listingId: listing.id,
         packageId: listing.type === ListingType.Service ? selectedPackageId ?? undefined : undefined,
         requirementsAnswers: listing.type === ListingType.Service ? requirementAnswers : undefined,
+        deliveryConsent: true,
       })
       // The purchase debits the balance — refresh the session before leaving so the topbar is current.
       await refresh()
@@ -646,6 +647,11 @@ export default function ListingDetail() {
                 <span>
                   <small>გამყიდველი</small>
                   <strong id="detailSoldBy">{sellerName}</strong>
+                  {/* Round 10 (owner): Private / Business / WaveHubX Official, verified by staff. */}
+                  <em className={`ld-seller-type ${listing.seller.sellerType ?? SellerType.Private}${listing.seller.sellerTypeVerified ? ' verified' : ''}`}>
+                    {SELLER_TYPE_LABELS[listing.seller.sellerType ?? SellerType.Private]}
+                    {listing.seller.sellerTypeVerified && <svg viewBox="0 0 24 24" aria-label="დადასტურებული"><path d="m7.5 12.5 3 3 6-6.5" /></svg>}
+                  </em>
                 </span>
               </Link>
               <span className="ld-category" id="detailTag">

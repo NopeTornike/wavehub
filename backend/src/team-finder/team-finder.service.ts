@@ -261,6 +261,8 @@ export class TeamFinderService {
   }
 
   async stats(): Promise<TeamFinderStats> {
+    // Every number is a live count (rule #6). "Registered in tournaments" = Team Finder teams whose
+    // captain captains a same-named team in a tournament (registerTournament copies the name).
     const [row] = await this.dataSource.query(
       `SELECT
          (SELECT count(*)::int FROM team_finder_profiles p JOIN users u ON u.id = p."userId"
@@ -268,10 +270,29 @@ export class TeamFinderService {
          (SELECT count(*)::int FROM team_finder_teams t WHERE t.status = 'recruiting'
             AND (SELECT count(*) FROM team_finder_members m WHERE m."teamId" = t.id) < $1) AS "recruitingTeams",
          (SELECT count(*)::int FROM team_finder_teams t
-            WHERE (SELECT count(*) FROM team_finder_members m WHERE m."teamId" = t.id) >= $1) AS "completeTeams"`,
+            WHERE (SELECT count(*) FROM team_finder_members m WHERE m."teamId" = t.id) >= $1) AS "completeTeams",
+         (SELECT count(*)::int FROM team_finder_profiles p JOIN users u ON u.id = p."userId" WHERE u.status = 'active') AS "totalPlayers",
+         (SELECT count(*)::int FROM team_finder_teams) AS "teamsCreated",
+         (SELECT count(*)::int FROM team_finder_members) AS "playersInTeams",
+         (SELECT count(*)::int FROM team_finder_invites WHERE status = 'pending') AS "pendingInvites",
+         (SELECT count(*)::int FROM team_finder_profiles p JOIN users u ON u.id = p."userId"
+            WHERE u.status = 'active' AND p."faceitVerified" = true) AS "verifiedPlayers",
+         (SELECT count(DISTINCT t.id)::int FROM team_finder_teams t
+            JOIN tournament_teams tt ON tt."captainUserId" = t."captainId" AND tt.name = t.name) AS "registeredInTournaments"`,
       [TEAM_FINDER_SIZE],
     );
-    return { activePlayers: row?.activePlayers ?? 0, recruitingTeams: row?.recruitingTeams ?? 0, completeTeams: row?.completeTeams ?? 0 };
+    const n = (key: string): number => Number(row?.[key] ?? 0);
+    return {
+      activePlayers: n('activePlayers'),
+      recruitingTeams: n('recruitingTeams'),
+      completeTeams: n('completeTeams'),
+      totalPlayers: n('totalPlayers'),
+      teamsCreated: n('teamsCreated'),
+      playersInTeams: n('playersInTeams'),
+      pendingInvites: n('pendingInvites'),
+      verifiedPlayers: n('verifiedPlayers'),
+      registeredInTournaments: n('registeredInTournaments'),
+    };
   }
 
   // ---------- profile + FACEIT ----------
@@ -657,13 +678,14 @@ export class TeamFinderService {
 
   // The captain registers the full team (5/5) into a tournament: every member as a linked account,
   // their FACEIT nickname as in-game name and Steam ID64 as in-game id; the logo is carried over.
-  async registerTournament(userId: string, tournamentId: string): Promise<PublicTournamentTeam> {
+  async registerTournament(userId: string, tournamentId: string, consents: { ageConsent?: boolean; rulesConsent?: boolean } = {}): Promise<PublicTournamentTeam> {
     const team = await this.myTeam(userId, true);
     const rows = await this.members.find({ where: { teamId: team.id }, order: { joinedAt: 'ASC' } });
     if (rows.length < TEAM_FINDER_SIZE) throw new BadRequestException('Only a full team (5/5) can register');
     const profiles = new Map((await this.profiles.find({ where: { userId: In(rows.map((r) => r.userId)) } })).map((p) => [p.userId, p]));
     const captain = profiles.get(userId)!;
     const registered = await this.tournaments.registerTeam(tournamentId, userId, {
+      ...consents,
       name: team.name,
       tag: team.tag || undefined,
       discord: captain.discord,

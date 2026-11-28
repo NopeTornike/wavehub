@@ -376,3 +376,10 @@ e2e: `test/battle-royale.e2e-spec.ts` (player stats, ranking).
 - **2026-11-22 (Team Finder)**: `TournamentsModule` exports `TournamentsService`; Team Finder
   registers a full 5/5 team through `registerTeam` and then calls `adoptTeamLogo(teamId, url)` to copy
   its logo onto the tournament team. See `backend/src/team-finder/CLAUDE.md`.
+
+## Round 10 — paid tournaments (2026-11-28)
+A tournament is paid when `isPaidTournament(details)` (shared-types: entry fee not empty / 0 / free /
+უფასო). Then `register` and `registerTeam` (and Team Finder's `team/register`, which passes them
+through) need `ageConsent` + `rulesConsent` (400), every player's account DOB must show 18+
+(`assertAdultPlayers`, 403 naming the players), and each player gets `tournament_age` +
+`tournament_rules` consent rows with the tournament id. Free tournaments are unchanged.

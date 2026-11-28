@@ -108,3 +108,15 @@ Staff pay a pending request by hand straight from the list, so `withdraw-lifecyc
 `Cannot transition withdrawal from "pending" to "completed"`). The money already left the available
 balance when the request was made, so completing changes no balance; a second complete is 409.
 e2e: `test/withdrawals.e2e-spec.ts`.
+
+## Round 10 (owner, 2026-11-28)
+- Bank transfers send `accountHolderName`, `iban`, `bankName` (required for `bank_transfer`; the IBAN
+  is normalised and mod-97 checked by `normalizeIban`; `payoutDetails` stays for PayPal / Wise). The
+  seller's `identityStatus` is snapshotted into `identityStatusAtRequest`.
+- Statuses as the owner names them: pending (მოლოდინში) → processing = under review (განხილვაშია,
+  sets `processedBy`, not `processedAt`) → completed / rejected. Completing a bank transfer requires
+  `bankTransactionRef` (400 otherwise); it's stored and in the audit row.
+- `GET /withdrawals/pending` returns pending + processing; `GET /withdrawals/history` (Super Admin)
+  returns completed / rejected / cancelled with the bank ref and who processed it. Admin rows carry
+  holder / IBAN / bank, both identity statuses, note, ref, `processedByUsername`.
+- `GET /withdrawals/mine` masks the IBAN (`GE29 •••• 4917`).

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { UserStatus } from '@wavehub/shared-types'
+import { CONSENT_TEXTS, ConsentKind, UserStatus } from '@wavehub/shared-types'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { api, errorMessage } from '../lib/api'
 import PageHead from '../components/PageHead'
@@ -31,6 +31,9 @@ export default function Register() {
   const [agreed, setAgreed] = useState(false)
   // Owner 2026-11-08: a second box — the user confirms they are over 13.
   const [over13, setOver13] = useState(false)
+  // Round 10 (owner): date of birth is required and stored; the box above becomes "my details,
+  // including the date of birth, are accurate" (both stored as consents).
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [registeredEmail, setRegisteredEmail] = useState('')
   const { openLogin } = useAuthModal()
   const { user, refresh } = useAuth()
@@ -147,8 +150,13 @@ export default function Register() {
       return
     }
 
+    if (!dateOfBirth) {
+      setError('მიუთითე დაბადების თარიღი.')
+      return
+    }
+
     if (!over13) {
-      setError('რეგისტრაციისთვის დაადასტურე, რომ 13 წელზე მეტის ხარ.')
+      setError('დაადასტურე, რომ მითითებული ინფორმაცია სწორია.')
       return
     }
 
@@ -160,7 +168,10 @@ export default function Register() {
         firstName: form.firstName,
         lastName: form.lastName,
         password: form.password,
+        dateOfBirth,
+        acceptTerms: true,
       })
+      setDateOfBirth('')
       setRegisteredEmail(form.email.trim().toLowerCase())
       setSuccess('ok')
       // Registration also logs the new account in (session cookie) — sync the shared auth state so
@@ -225,17 +236,21 @@ export default function Register() {
             <AuthIcon name="mail" />
             <input autoComplete="email" name="email" type="email" placeholder="ელფოსტა" required value={form.email} onChange={onChange} />
           </label>
+          <label className="ax-field ax-date">
+            <span className="ax-date-label">დაბადების თარიღი</span>
+            <input name="dateOfBirth" type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+          </label>
           <PasswordInput name="password" label="პაროლი" placeholder="პაროლი (მინ. 8 სიმბოლო)" autoComplete="new-password" value={form.password} onChange={onChange} />
           <PasswordInput name="confirmPassword" label="პაროლის დადასტურება" placeholder="გაიმეორე პაროლი" autoComplete="new-password" value={form.confirmPassword} onChange={onChange} />
           <label className="ax-check ax-terms">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>
-              ვეთანხმები <Link href="/pages/terms">მომსახურების პირობებს</Link> და <Link href="/pages/privacy">კონფიდენციალურობის პოლიტიკას</Link>
+              ვეთანხმები <Link href="/pages/terms-of-service">მომსახურების პირობებს</Link> და <Link href="/pages/privacy-policy">კონფიდენციალურობის პოლიტიკას</Link>
             </span>
           </label>
           <label className="ax-check ax-terms">
             <input type="checkbox" checked={over13} onChange={(e) => setOver13(e.target.checked)} />
-            <span>ვადასტურებ, რომ 13 წელზე მეტის ვარ</span>
+            <span>{CONSENT_TEXTS[ConsentKind.ProfileAccuracy]}</span>
           </label>
           {error && (
             <p className="ax-error" role="alert">

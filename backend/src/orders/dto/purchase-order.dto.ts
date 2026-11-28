@@ -1,4 +1,4 @@
-import { IsObject, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsBoolean, IsObject, IsOptional, IsUUID } from 'class-validator';
 
 export class PurchaseOrderDto {
   @IsUUID()
@@ -13,4 +13,10 @@ export class PurchaseOrderDto {
   @IsOptional()
   @IsObject()
   requirementsAnswers?: Record<string, unknown>;
+
+  // Round 10 (owner): the buyer ticks "delivery starts right away" before paying; stored with its
+  // text version in consent_records.
+  @IsBoolean()
+  @Equals(true, { message: 'Please agree to the delivery terms' })
+  deliveryConsent: boolean;
 }

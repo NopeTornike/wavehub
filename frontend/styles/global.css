@@ -25698,3 +25698,70 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .ft-stat svg { width: 30px; height: 30px; padding: 6px; }
   .ft-stat b { font-size: 14px; }
 }
+
+/* Round 10 — required consent checkbox (purchase, receipt, publish, tournaments, profile). */
+.consent-check { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 12px 14px; border: 1px solid rgba(143, 69, 255, 0.32); border-radius: 12px; background: rgba(143, 69, 255, 0.07); color: #e9e4f7; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; }
+.consent-check.is-checked { border-color: rgba(143, 69, 255, 0.7); background: rgba(143, 69, 255, 0.13); }
+.consent-check input { flex: none; width: 19px; height: 19px; margin: 1px 0 0; accent-color: var(--violet); cursor: pointer; }
+.consent-check span { min-width: 0; overflow-wrap: anywhere; }
+.od-accept { display: grid; gap: 10px; width: 100%; }
+@media (max-width: 560px) { .consent-check { font-size: 13px; padding: 11px 12px; } }
+.compliance-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(6, 4, 14, 0.78); backdrop-filter: blur(6px); overflow-y: auto; }
+.compliance-modal { width: min(520px, 100%); display: grid; gap: 14px; padding: 26px 24px; border: 1px solid rgba(143, 69, 255, 0.35); border-radius: 22px; background: #120d22; color: #f3effc; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+.compliance-modal h2 { margin: 0; font-size: 22px; }
+.compliance-modal p { margin: 0; color: #c9c1dd; font-size: 15px; line-height: 1.55; }
+.compliance-modal a { color: #b98cff; text-decoration: underline; }
+.compliance-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.compliance-field input { min-height: 46px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: inherit; font-size: 15px; color-scheme: dark; }
+.compliance-field small { color: #9d95b3; font-weight: 400; font-size: 12.5px; }
+.compliance-submit { min-height: 50px; border: 0; border-radius: 14px; background: linear-gradient(135deg, var(--pink), var(--violet)); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+.compliance-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 560px) { .compliance-modal { padding: 22px 18px; border-radius: 18px; } .compliance-modal h2 { font-size: 20px; } }
+.ax-field.ax-date { padding-left: 14px; gap: 10px; }
+.ax-date-label { flex: none; color: #a49dba; font-size: 14px; white-space: nowrap; }
+.ax-field.ax-date input { color-scheme: dark; padding-left: 0; }
+.tf-consents { grid-column: 1 / -1; display: grid; gap: 8px; }
+.tf-stats ul.tf-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tf-stats .tf-stats-grid li { grid-template-columns: 1fr; justify-items: start; align-content: start; gap: 4px; padding: 11px 11px 12px; }
+.tf-stats .tf-stats-grid li svg { justify-self: start; width: 18px; height: 18px; }
+.tf-stats .tf-stats-grid li b { font-size: 22px; line-height: 1.1; }
+.tf-stats .tf-stats-grid li span { font-size: 12.5px; line-height: 1.35; color: #aeb7cf; }
+@media (max-width: 1280px) { .tf-stats ul.tf-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 380px) { .tf-stats ul.tf-stats-grid { grid-template-columns: 1fr 1fr; } .tf-stats .tf-stats-grid li b { font-size: 19px; } }
+
+/* Round 10 — admin withdrawals queue + history. */
+.wd-list { display: grid; gap: 12px; }
+.wd-card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; background: rgba(255, 255, 255, 0.03); }
+.wd-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wd-amount { font-size: 22px; }
+.wd-who, .wd-identity { margin: 0; color: #b9b2cc; font-size: 14px; overflow-wrap: anywhere; }
+.wd-identity b { color: #eee8fb; }
+.wd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 0; }
+.wd-facts dt { color: #8f88a6; font-size: 12px; }
+.wd-facts dd { margin: 2px 0 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.wd-facts code, .wd-table code { font-size: 13.5px; letter-spacing: 0.02em; user-select: all; }
+.wd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wd-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: rgba(255, 196, 0, 0.14); color: #ffd66b; }
+.wd-status.processing { background: rgba(80, 160, 255, 0.15); color: #8cc2ff; }
+.wd-status.completed { background: rgba(40, 200, 120, 0.15); color: #6fe3a6; }
+.wd-status.rejected, .wd-status.cancelled { background: rgba(255, 80, 100, 0.14); color: #ff8d9d; }
+.wd-note { display: block; margin-top: 4px; color: #a49dba; font-size: 12.5px; }
+.wd-table-wrap { overflow-x: auto; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; }
+.wd-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14px; }
+.wd-table th, .wd-table td { padding: 11px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: left; vertical-align: top; }
+.wd-table th { color: #8f88a6; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.au-compliance-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; align-items: end; }
+.au-compliance-form label { display: grid; gap: 5px; font-size: 13px; color: #b9b2cc; }
+.au-compliance-form select, .au-compliance-form input:not([type="checkbox"]) { min-height: 40px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: rgba(255, 255, 255, 0.04); color: #fff; font: inherit; color-scheme: dark; }
+.au-compliance-form .au-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.au-compliance-form .au-wide { grid-column: 1 / -1; }
+.au-consents { margin-top: 8px; }
+.au-consents summary { cursor: pointer; font-weight: 600; }
+.au-consents ul { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.au-consents li { display: grid; gap: 2px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); font-size: 13.5px; }
+.au-consents time, .au-consents small { color: #8f88a6; font-size: 12px; }
+.ld-seller-type { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: #cfc8e2; font-size: 11.5px; font-style: normal; font-weight: 700; letter-spacing: 0.01em; }
+.ld-seller-type.business { background: rgba(80, 160, 255, 0.14); color: #9ccaff; }
+.ld-seller-type.official { background: linear-gradient(135deg, rgba(214, 41, 220, 0.25), rgba(143, 69, 255, 0.25)); color: #f1d9ff; }
+.ld-seller-type svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ld-seller > span { display: grid; min-width: 0; }

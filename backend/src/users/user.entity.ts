@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
 import { moneyTransformer } from '../wallet/money';
-import { AdminRole, UserStatus } from '@wavehub/shared-types';
+import { AdminRole, IdentityStatus, SellerType, UserStatus } from '@wavehub/shared-types';
 import type { StaffGameScopes } from '@wavehub/shared-types';
 
 @Entity('users')
@@ -82,6 +82,25 @@ export class User {
   // Set by a password reset and by "log out on all devices", so a stolen cookie dies with them.
   @Column({ type: 'timestamptz', nullable: true, select: false })
   sessionsValidAfter: Date | null;
+
+  // Round 10 compliance (backend/src/compliance/). The date of birth is set once by the user (staff
+  // can correct it); `termsVersion` = the last terms version they accepted.
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth: string | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  termsVersion: string | null;
+
+  // Staff-set after checking an ID document (Admin → Users); shown on withdrawal requests.
+  @Column({ type: 'varchar', length: 12, default: IdentityStatus.Unverified })
+  identityStatus: IdentityStatus;
+
+  // Private / Business / Official, shown on the product page; staff manage and verify it.
+  @Column({ type: 'varchar', length: 12, default: SellerType.Private })
+  sellerType: SellerType;
+
+  @Column({ type: 'boolean', default: false })
+  sellerTypeVerified: boolean;
 
   // Public profile details, edited on the Settings page (users/profile.controller.ts).
   @Column({ type: 'varchar', length: 300, nullable: true })

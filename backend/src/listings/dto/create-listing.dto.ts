@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, Equals, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Min, ValidateNested } from 'class-validator';
 import { IsItemAttributes } from './item-attributes.validator';
 import { ListingType } from '@wavehub/shared-types';
 
@@ -51,6 +51,12 @@ export class FaqEntryDto {
 export class CreateListingDto {
   @IsIn([ListingType.Service, ListingType.Item, ListingType.DigitalKey])
   type: ListingType;
+
+  // Round 10 (owner): the one required checkbox when publishing — "I have the legal right to sell
+  // this product and accept the seller terms". Stored with its text version in consent_records.
+  @IsBoolean()
+  @Equals(true, { message: 'Please confirm you have the right to sell this product' })
+  sellerTermsConsent: boolean;
 
   @IsUUID()
   categoryId: string;

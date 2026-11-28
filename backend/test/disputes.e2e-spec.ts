@@ -118,7 +118,7 @@ describe('disputes (e2e)', () => {
     await seller.client.post(`/orders/${orderId}/dispute`, { reason });
 
     await clearHold(ctx, seller);
-    const w = await seller.client.post('/withdrawals', { amountWaveCoin: 20, method: 'bank_transfer', payoutDetails: { iban: 'GE00' } });
+    const w = await seller.client.post('/withdrawals', { amountWaveCoin: 20, method: 'bank_transfer', accountHolderName: 'Test User', iban: 'GE29 NB00 0000 0101 9049 17', bankName: 'Bank of Georgia' });
     expect(w.status).toBe(403); // active dispute
 
     const res = await admin.client.post(`/orders/${orderId}/dispute/resolve`, { resolution: 'release_to_seller', note: 'Delivered fine.' });

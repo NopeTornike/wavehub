@@ -33,6 +33,14 @@ export default function SupportLiveChat() {
     if (checked && !me) router.push('/login?next=/support/chat')
   }, [checked, me, router])
 
+  // Round 10 (owner): support stays reachable after an order is completed — the order page links
+  // here with ?order=<number> and the first line names it.
+  const orderRef = typeof router.query.order === 'string' ? router.query.order.slice(0, 40) : ''
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (orderRef) setDraft((current) => current || `შეკვეთა ${orderRef}: `)
+  }, [orderRef])
+
   const reload = useCallback(async () => {
     try {
       setChat(await api.getLiveChat())

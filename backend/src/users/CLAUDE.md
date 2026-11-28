@@ -170,3 +170,10 @@ Covered by `test/user-search.e2e-spec.ts`, and the `security.e2e-spec.ts` privac
     otherwise the automatic role). Shown in English in both languages.
 - `GET admin/users/registration-stats` (any staff role, counts only): `total`, `verified`,
   `today`, `last7Days` — Tbilisi calendar days. Registered before `:id`.
+
+## Round 10 (2026-11-28)
+`users` gained `dateOfBirth`, `termsVersion`, `identityStatus` (unverified / pending / verified /
+rejected), `sellerType`, `sellerTypeVerified`. `POST /admin/users/:id/compliance` (user-management
+roles, `reason` required, audited `user.set_compliance` with before/after) sets seller type +
+verification, identity status and a DOB correction; changing the type without verifying resets the
+verified flag. `AdminUserSummary` returns all five.

@@ -70,7 +70,7 @@ describe('marketplace spine (e2e)', () => {
     expect(wallet.totalEarned - sellerBalBefore.totalEarned).toBe(100);
     expect(wallet.availableToWithdraw).toBe(sellerBalBefore.availableToWithdraw);
     const w = await seller.client.post('/withdrawals', {
-      amountWaveCoin: 50, method: 'bank_transfer', payoutDetails: { iban: 'GE00XX0000000000000000' },
+      amountWaveCoin: 50, method: 'bank_transfer', accountHolderName: 'Test User', iban: 'GE29 NB00 0000 0101 9049 17', bankName: 'Bank of Georgia',
     });
     expect(w.status).toBeGreaterThanOrEqual(400);
 

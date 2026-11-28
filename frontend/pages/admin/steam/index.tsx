@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { AdminSteamGameSummary, PublicCategory, PublicGame } from '@wavehub/shared-types'
-import { ListingStatus } from '@wavehub/shared-types'
+import { ConsentKind, ListingStatus } from '@wavehub/shared-types'
+import ConsentCheck from '../../../components/ConsentCheck'
 import AdminLayout from '../../../components/AdminLayout'
 import SteamFactsFields, { EMPTY_STEAM_FACTS, steamFactsToAttributes } from '../../../components/SteamFactsFields'
 import { api, errorMessage } from '../../../lib/api'
@@ -194,6 +195,7 @@ function CreateSteamGame({ onCreated }: { onCreated: (id: string) => void }) {
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState(10)
   const [attested, setAttested] = useState(false)
+  const [sellerConsent, setSellerConsent] = useState(false)
   const [facts, setFacts] = useState(EMPTY_STEAM_FACTS)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -213,6 +215,7 @@ function CreateSteamGame({ onCreated }: { onCreated: (id: string) => void }) {
     if (description.trim().length < 50 || description.trim().length > 5000) return setError('აღწერა უნდა იყოს 50–5000 სიმბოლო.')
     if (!Number.isInteger(price) || price < 1) return setError('ფასი უნდა იყოს მთელი რიცხვი, მინიმუმ 1 GEL.')
     if (!attested) return setError('დაადასტურე გასაღებების გაყიდვის უფლება.')
+    if (!sellerConsent) return setError('დაადასტურეთ გამყიდველის მომსახურების პირობები.')
     const attributes = steamFactsToAttributes(facts, price)
     if (typeof attributes === 'string') return setError(attributes)
     setBusy(true)
@@ -224,6 +227,7 @@ function CreateSteamGame({ onCreated }: { onCreated: (id: string) => void }) {
         description: description.trim(),
         priceWaveCoin: price,
         resaleRightsAttested: true,
+        sellerTermsConsent: true,
         attributes,
       })
       onCreated(listing.id)
@@ -267,6 +271,7 @@ function CreateSteamGame({ onCreated }: { onCreated: (id: string) => void }) {
         <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} />
         ვადასტურებ, რომ ამ გასაღებების გაყიდვის უფლება გვაქვს
       </label>
+      <ConsentCheck kind={ConsentKind.SellerListing} checked={sellerConsent} onChange={setSellerConsent} disabled={busy} />
       {error && (
         <div className="status-text status-error" role="alert">
           {error}

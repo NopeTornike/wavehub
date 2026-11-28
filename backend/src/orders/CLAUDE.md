@@ -305,3 +305,9 @@ Owner: "orders come in and I can't see whose order sold, so I can warn the selle
 - get one bell item per new order (`notifyStaffOfSale`, key `order:<id>`, links to
   `/admin/orders?q=<number>`). Best-effort: a failure is logged and never fails the purchase.
 Covered in `test/owner-2026-11-10.e2e-spec.ts`.
+
+## Round 10 consents (2026-11-28)
+`POST /orders` requires `deliveryConsent: true` and `POST /orders/:id/accept` requires
+`receiptConsent: true` (`AcceptOrderDto`); each writes a `consent_records` row with the order id
+inside the same transaction (`backend/src/compliance/CLAUDE.md`). The order page's Support link
+passes `?order=<number>` so a completed order can still be raised with support.

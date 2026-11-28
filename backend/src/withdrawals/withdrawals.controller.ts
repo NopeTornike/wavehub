@@ -73,6 +73,14 @@ export class WithdrawalsController {
     return this.withdrawals.listPending();
   }
 
+  // Round 10: processed withdrawals (transfer history) — Super Admin, like the queue.
+  @Get('withdrawals/history')
+  @UseGuards(AdminGuard)
+  @RequireAdminRole()
+  listHistory() {
+    return this.withdrawals.listHistory();
+  }
+
   @Post('withdrawals/:id/cancel')
   @HttpCode(HttpStatus.OK)
   cancel(@CurrentUserId() sellerId: string, @Param('id') id: string) {
@@ -91,14 +99,14 @@ export class WithdrawalsController {
     @Param('id') id: string,
     @Body() dto: ProcessWithdrawRequestDto,
   ) {
-    const request = await this.withdrawals.process(adminId, id, dto.status, dto.note);
+    const request = await this.withdrawals.process(adminId, id, dto.status, dto.note, dto.bankTransactionRef);
     await this.audit.log({
       adminId,
       adminRole,
       action: 'withdrawal.process',
       entityType: 'withdraw_request',
       entityId: id,
-      metadata: { status: dto.status, note: dto.note },
+      metadata: { status: dto.status, note: dto.note, bankTransactionRef: dto.bankTransactionRef ?? null },
     });
     return request;
   }

@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { FaqEntry, PublicCategory, PublicGame, RequirementField } from '@wavehub/shared-types'
-import { ListingType } from '@wavehub/shared-types'
+import { ConsentKind, ListingType } from '@wavehub/shared-types'
+import ConsentCheck from '../../../components/ConsentCheck'
 import Layout from '../../../components/Layout'
 import { FaqEditor, RequirementsEditor, cleanFaq, cleanRequirements, validateServiceExtras } from '../../../components/ServiceEditors'
 import { api, errorMessage, type MyListing } from '../../../lib/api'
@@ -31,6 +32,7 @@ export default function SellServices() {
   const [faq, setFaq] = useState<FaqEntry[]>([])
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [sellerConsent, setSellerConsent] = useState(false)
   const [photos, setPhotos] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function SellServices() {
     if (description.length < 50 || description.length > 5000) return setError('აღწერა უნდა იყოს 50–5000 სიმბოლო.')
     const invalid = validateServiceExtras(questions, faq)
     if (invalid) return setError(invalid)
+    if (!sellerConsent) return setError('დაადასტურეთ გაყიდვის უფლება და გამყიდველის პირობები.')
     setCreating(true)
     try {
       const listing = await api.createServiceListing({
@@ -90,6 +93,7 @@ export default function SellServices() {
         description,
         requirementsSchema: cleanRequirements(questions),
         faq: cleanFaq(faq),
+        sellerTermsConsent: true,
       })
       for (const file of photos) await api.uploadListingImage(listing.id, file)
       router.push(`/sell/services/${listing.id}?created=1`)
@@ -200,7 +204,8 @@ export default function SellServices() {
               {error}
             </p>
           )}
-          <button type="submit" className="sp-primary" disabled={creating}>
+          <ConsentCheck kind={ConsentKind.SellerListing} checked={sellerConsent} onChange={setSellerConsent} disabled={creating} />
+          <button type="submit" className="sp-primary" disabled={creating || !sellerConsent}>
             {creating ? 'იქმნება…' : 'გაგრძელება — პაკეტები'}
           </button>
         </form>

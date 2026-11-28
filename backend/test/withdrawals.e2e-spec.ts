@@ -6,7 +6,7 @@ describe('withdrawals + wallet balance (e2e)', () => {
   let admin: TestUser;
   let seller: TestUser;
   let buyer: TestUser;
-  const payout = { amountWaveCoin: 0, method: 'bank_transfer', payoutDetails: { iban: 'GE00XX0000000000000000' } };
+  const payout = { amountWaveCoin: 0, method: 'bank_transfer', accountHolderName: 'Test User', iban: 'GE29 NB00 0000 0101 9049 17', bankName: 'Bank of Georgia' };
   const withdraw = (u: TestUser, amount: number) => u.client.post('/withdrawals', { ...payout, amountWaveCoin: amount });
 
   beforeAll(async () => {
@@ -82,7 +82,7 @@ describe('withdrawals + wallet balance (e2e)', () => {
   it('admin queue and processing are Super-Admin-only; rejecting needs a note and returns the funds', async () => {
     const pending = (await admin.client.get('/withdrawals/pending')).body;
     const mine = pending.find((p: any) => p.sellerId === seller.id);
-    expect(mine.payoutDetails.iban).toBeDefined();
+    expect(mine.iban).toBe('GE29NB0000000101904917');
     expect((await seller.client.get('/withdrawals/pending')).status).toBe(403);
     const lead = await registerUser(ctx, 'wlead');
     await makeAdmin(ctx, lead, 'operation_lead');
@@ -108,7 +108,17 @@ describe('withdrawals + wallet balance (e2e)', () => {
     const before = await balanceOf(ctx, seller);
     expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'processing' })).status).toBe(200);
     expect((await seller.client.post(`/withdrawals/${req.id}/cancel`)).status).toBe(409); // too late to cancel
-    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(200);
+    // Round 10: a bank transfer can't be completed without the bank's transaction number.
+    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(400);
+    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed', bankTransactionRef: 'BOG-TX-4411' })).status).toBe(200);
+    const history = (await admin.client.get('/withdrawals/history')).body;
+    const row = history.find((h: any) => h.id === req.id);
+    expect(row).toMatchObject({ status: 'completed', bankTransactionRef: 'BOG-TX-4411', iban: 'GE29NB0000000101904917', bankName: 'Bank of Georgia', accountHolderName: 'Test User', identityStatusAtRequest: 'unverified' });
+    expect(row.processedByUsername).toBe(admin.username);
+    expect((await seller.client.get('/withdrawals/history')).status).toBe(403);
+    // The seller's own list masks the IBAN.
+    const mineRow = (await seller.client.get('/withdrawals/mine')).body.find((m: any) => m.id === req.id);
+    expect(mineRow.iban).toBe('GE29 •••• 4917');
     expect(await balanceOf(ctx, seller)).toBe(before);
     const w = (await seller.client.get('/wallet/balance')).body;
     expect(w.totalWithdrawn).toBe(40);
@@ -121,9 +131,16 @@ describe('withdrawals + wallet balance (e2e)', () => {
   it('pending → completed directly (paid by hand from the list, owner 2026-11-22)', async () => {
     const req = (await withdraw(seller, 20)).body;
     const before = await balanceOf(ctx, seller);
-    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(200);
+    expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed', bankTransactionRef: 'BOG-TX-4412' })).status).toBe(200);
     expect(await balanceOf(ctx, seller)).toBe(before);
     expect((await admin.client.post(`/withdrawals/${req.id}/process`, { status: 'completed' })).status).toBe(409);
+  });
+
+  it('round 10: bank transfers need holder name, a valid IBAN and the bank name', async () => {
+    const base = { amountWaveCoin: 20, method: 'bank_transfer' };
+    expect((await seller.client.post('/withdrawals', { ...base, iban: 'GE29NB0000000101904917', bankName: 'BOG' })).status).toBe(400);
+    expect((await seller.client.post('/withdrawals', { ...base, accountHolderName: 'Test User', iban: 'GE29NB0000000101904918', bankName: 'BOG' })).status).toBe(400);
+    expect((await seller.client.post('/withdrawals', { ...base, accountHolderName: 'Test User', iban: 'GE29NB0000000101904917' })).status).toBe(400);
   });
 
   it('seller cancel of a pending request returns funds once, and only the owner may cancel', async () => {

@@ -1,7 +1,8 @@
 import { useRouter } from 'next/router'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { AdminUserSummary, PublicGame, StaffGameScopes, StaffPermissions } from '@wavehub/shared-types'
-import { AdminRole, PROFILE_TITLE_LABELS, ProfileTitle, UserStatus } from '@wavehub/shared-types'
+import type { AdminUserSummary, ConsentRecordView, PublicGame, StaffGameScopes, StaffPermissions } from '@wavehub/shared-types'
+import { AdminRole, CONSENT_TEXTS, IDENTITY_STATUS_LABELS, IdentityStatus, PROFILE_TITLE_LABELS, ProfileTitle, SELLER_TYPE_LABELS, SellerType, UserStatus } from '@wavehub/shared-types'
+import { kaDateTime } from '../../lib/dates'
 import AdminLayout from '../../components/AdminLayout'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -227,6 +228,110 @@ function TitleEditor({ item, onUpdated }: { item: AdminUserSummary; onUpdated: (
   )
 }
 
+// Round 10 (owner): seller type + verification, payout identity status, a DOB correction (the user
+// sets it once), and the stored consent history. Every save is audited with a reason.
+function ComplianceEditor({ item, onUpdated }: { item: AdminUserSummary; onUpdated: (u: AdminUserSummary) => void }) {
+  const [sellerType, setSellerType] = useState<SellerType>(item.sellerType)
+  const [verified, setVerified] = useState(item.sellerTypeVerified)
+  const [identity, setIdentity] = useState<IdentityStatus>(item.identityStatus)
+  const [dob, setDob] = useState(item.dateOfBirth ?? '')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [consents, setConsents] = useState<ConsentRecordView[] | null>(null)
+
+  useEffect(() => {
+    api.adminUserConsents(item.id).then(setConsents).catch(() => setConsents([]))
+  }, [item.id])
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (reason.trim().length < 3) return setMessage({ kind: 'error', text: 'მიუთითეთ მიზეზი (აუდიტისთვის).' })
+    const patch: Parameters<typeof api.adminSetUserCompliance>[1] = { reason: reason.trim() }
+    if (sellerType !== item.sellerType) patch.sellerType = sellerType
+    if (verified !== item.sellerTypeVerified) patch.sellerTypeVerified = verified
+    if (identity !== item.identityStatus) patch.identityStatus = identity
+    if (dob && dob !== item.dateOfBirth) patch.dateOfBirth = dob
+    if (Object.keys(patch).length === 1) return setMessage({ kind: 'error', text: 'ცვლილება არ არის.' })
+    setBusy(true)
+    setMessage(null)
+    try {
+      onUpdated(await api.adminSetUserCompliance(item.id, patch))
+      setReason('')
+      setMessage({ kind: 'success', text: 'შენახულია.' })
+    } catch (err) {
+      setMessage({ kind: 'error', text: errorMessage(err, 'შენახვა ვერ მოხერხდა.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="au-panel au-compliance">
+      <form className="au-compliance-form" onSubmit={save}>
+        <label>
+          <span>გამყიდველის ტიპი</span>
+          <select value={sellerType} onChange={(e) => setSellerType(e.target.value as SellerType)} data-i18n-keep="">
+            {Object.values(SellerType).map((t) => (
+              <option key={t} value={t}>{SELLER_TYPE_LABELS[t]}</option>
+            ))}
+          </select>
+        </label>
+        <label className="au-check">
+          <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+          <span>ტიპი დადასტურებულია</span>
+        </label>
+        <label>
+          <span>იდენტიფიკაციის სტატუსი</span>
+          <select value={identity} onChange={(e) => setIdentity(e.target.value as IdentityStatus)}>
+            {Object.values(IdentityStatus).map((s) => (
+              <option key={s} value={s}>{IDENTITY_STATUS_LABELS[s]}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>დაბადების თარიღი</span>
+          <input type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDob(e.target.value)} />
+        </label>
+        <label className="au-wide">
+          <span>მიზეზი (აუდიტი)</span>
+          <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="მაგ. კომპანიის დოკუმენტები შემოწმდა" />
+        </label>
+        <button type="submit" className="button" disabled={busy}>შენახვა</button>
+      </form>
+      {message && (
+        <p className={`status-text ${message.kind === 'error' ? 'status-error' : 'status-success'}`} role={message.kind === 'error' ? 'alert' : 'status'}>
+          {message.text}
+        </p>
+      )}
+      <p className="au-note">პირობების ვერსია: {item.termsVersion ?? 'არ დაუდასტურებია'}</p>
+      <details className="au-consents">
+        <summary>თანხმობების ისტორია{consents ? ` (${consents.length})` : ''}</summary>
+        {consents === null ? (
+          <p className="au-note">იტვირთება…</p>
+        ) : consents.length === 0 ? (
+          <p className="au-note">ჩანაწერი არ არის.</p>
+        ) : (
+          <ul>
+            {consents.map((c) => (
+              <li key={c.id}>
+                <time dateTime={c.createdAt}>{kaDateTime(c.createdAt)}</time>
+                <span>{CONSENT_TEXTS[c.kind]}</span>
+                <small>
+                  v{c.version}
+                  {c.orderId ? ` · შეკვეთა ${c.orderId.slice(0, 8)}` : ''}
+                  {c.tournamentId ? ` · ტურნირი ${c.tournamentId.slice(0, 8)}` : ''}
+                  {c.listingId ? ` · განცხადება ${c.listingId.slice(0, 8)}` : ''}
+                </small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </div>
+  )
+}
+
 const STATUS_LABELS: Record<UserStatus, string> = {
   [UserStatus.PendingVerification]: 'დაუდასტურებელი',
   [UserStatus.Active]: 'აქტიური',
@@ -240,6 +345,7 @@ export default function AdminUsers() {
   // Same roles the API allows for profile titles (user management).
   const canTitle = isSuperAdmin || me?.adminRole === AdminRole.OperationLead || me?.adminRole === AdminRole.MainAdministrator
   const [titleId, setTitleId] = useState<string | null>(null)
+  const [complianceId, setComplianceId] = useState<string | null>(null)
   // Super-Admin-controlled powers (Support's switches); the backend re-checks every action.
   const [perms, setPerms] = useState<StaffPermissions | null>(null)
   useEffect(() => {
@@ -414,6 +520,11 @@ export default function AdminUsers() {
                     {titleId === item.id ? 'Title-ის დახურვა' : 'Title'}
                   </button>
                 )}
+                {canTitle && (
+                  <button type="button" className="button ghost" aria-expanded={complianceId === item.id} onClick={() => setComplianceId(complianceId === item.id ? null : item.id)}>
+                    {complianceId === item.id ? 'ვერიფიკაციის დახურვა' : 'გამყიდველი / ვერიფიკაცია'}
+                  </button>
+                )}
                 {canBadge && (
                   <button type="button" className="button ghost" aria-expanded={badgeId === item.id} onClick={() => setBadgeId(badgeId === item.id ? null : item.id)}>
                     {badgeId === item.id ? 'ბეიჯების დახურვა' : 'ბეიჯები'}
@@ -422,6 +533,9 @@ export default function AdminUsers() {
               </div>
               {canTitle && titleId === item.id && (
                 <TitleEditor item={item} onUpdated={(updated) => setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))} />
+              )}
+              {canTitle && complianceId === item.id && (
+                <ComplianceEditor item={item} onUpdated={(updated) => setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))} />
               )}
               {canBadge && badgeId === item.id && <AdminBadgeManager userId={item.id} myRole={me?.adminRole} />}
               {canManage(item) && openId === item.id && (

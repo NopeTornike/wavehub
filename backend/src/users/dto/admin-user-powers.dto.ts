@@ -1,6 +1,6 @@
-import { ArrayMaxSize, IsArray, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { AdminRole, ProfileTitle } from '@wavehub/shared-types';
+import { AdminRole, IdentityStatus, ProfileTitle, SellerType } from '@wavehub/shared-types';
 
 // POST admin/users/:id/wallet-adjustment — Super Admin only. Positive adds, negative removes.
 export class WalletAdjustmentDto {
@@ -59,4 +59,28 @@ export class SetProfileTitleDto {
   @ValidateIf((_o, value) => value !== null)
   @IsEnum(ProfileTitle)
   title: ProfileTitle | null;
+}
+
+// POST admin/users/:id/compliance (round 10) — seller type + its verification, the payout identity
+// status, and a date-of-birth correction (the user can set it only once). Audited with `reason`.
+export class SetUserComplianceDto {
+  @IsOptional()
+  @IsEnum(SellerType)
+  sellerType?: SellerType;
+
+  @IsOptional()
+  @IsBoolean()
+  sellerTypeVerified?: boolean;
+
+  @IsOptional()
+  @IsEnum(IdentityStatus)
+  identityStatus?: IdentityStatus;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date of birth must be YYYY-MM-DD' })
+  dateOfBirth?: string;
+
+  @IsString()
+  @Length(3, 500)
+  reason: string;
 }

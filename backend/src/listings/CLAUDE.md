@@ -474,3 +474,9 @@ Migration `1784390000000-ListingBadges`.
 - Admin → Listings row also has "ფასი · ფასდაკლება": price + sale ("old") price for item listings,
   via `PATCH admin/listings/:id` (Super Admin, Game Manager for its games). e2e:
   `test/owner-2026-11-09.e2e-spec.ts`.
+
+## Round 10 (2026-11-28)
+- `POST /listings` requires `sellerTermsConsent: true` (the owner's "legal right to sell + seller
+  terms" sentence); `createDraft` records a `seller_listing` consent with the listing id.
+- `toPublicSeller` adds `sellerType` (private / business / official) and `sellerTypeVerified`, set by
+  staff in `POST /admin/users/:id/compliance` and shown on the product page.

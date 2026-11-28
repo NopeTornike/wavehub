@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ConsentKind } from '@wavehub/shared-types'
+import ConsentCheck from './ConsentCheck'
 import { createPortal } from 'react-dom'
 import { gel } from '../lib/money'
 
@@ -6,6 +8,13 @@ type PurchaseItem = { title: string; quantity?: number; imageUrl?: string | null
 
 export default function PurchaseConfirmModal({ open, items, subtotal, fee = 0, feePercent, total, busy = false, onCancel, onConfirm }: { open: boolean; items: PurchaseItem[]; subtotal?: number; fee?: number; feePercent?: number | null; total: number; busy?: boolean; onCancel: () => void; onConfirm: () => void }) {
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const [consent, setConsent] = useState(false)
+  // A fresh tick every time the modal opens (adjusting state during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setConsent(false)
+  }
   // Rendered on <body> so it sits above the phone bottom bar (the page shell is its own layer).
 
   useEffect(() => {
@@ -45,9 +54,10 @@ export default function PurchaseConfirmModal({ open, items, subtotal, fee = 0, f
           <div className="purchase-confirm-total"><span>სულ გადასახდელი</span><strong>{gel(total)} GEL</strong></div>
         </div>
         <p className="purchase-confirm-escrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z" /><path d="m8.8 12 2.2 2.2 4.3-4.4" /></svg><span>თქვენი გადახდა დაცულია WaveHubX-ის Escrow სისტემით — თანხა გამყიდველს მხოლოდ შეკვეთის დასრულების შემდეგ ერიცხება.</span></p>
+        <ConsentCheck kind={ConsentKind.DigitalDelivery} checked={consent} onChange={setConsent} disabled={busy} />
         <div className="purchase-confirm-actions">
           <button type="button" onClick={onCancel} disabled={busy}>გაუქმება</button>
-          <button ref={confirmRef} type="button" onClick={onConfirm} disabled={busy}>{busy ? 'მიმდინარეობს…' : 'შესყიდვის დადასტურება'}</button>
+          <button ref={confirmRef} type="button" onClick={onConfirm} disabled={busy || !consent}>{busy ? 'მიმდინარეობს…' : 'შესყიდვის დადასტურება'}</button>
         </div>
       </section>
     </div>

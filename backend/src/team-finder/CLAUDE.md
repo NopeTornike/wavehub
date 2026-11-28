@@ -55,3 +55,9 @@ captain registers it into a CS2 5v5 tournament. One account = one team.
 E2E: `backend/test/team-finder.e2e-spec.ts` (profile validation, FACEIT stub, squad → invites →
 5/5, privacy, chat, tournament register, leave/handover, requests, role slots, kick). Real FACEIT
 not exercised (no key in dev); set `FACEIT_API_KEY` in the VPS `.env` to turn verification on.
+
+## Round 10 (2026-11-28)
+- `GET stats` also returns `totalPlayers`, `teamsCreated`, `playersInTeams`, `pendingInvites`,
+  `verifiedPlayers` (FACEIT-checked) and `registeredInTournaments` (finder teams whose captain
+  captains a same-named tournament team). All live counts.
+- `POST team/register` accepts `ageConsent` / `rulesConsent` for paid tournaments (see tournaments).

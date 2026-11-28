@@ -21,6 +21,7 @@ import { SESSION_COOKIE_NAME, SessionService } from './session.service';
 import { CurrentUserId } from './current-user.decorator';
 import { UsersService } from '../users/users.service';
 import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN } from './password-policy';
+import { validDateOfBirth } from '../compliance/compliance.service';
 
 class RegisterDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
@@ -49,6 +50,17 @@ class RegisterDto {
   @MinLength(PASSWORD_MIN_LENGTH, { message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters long` })
   @Matches(PASSWORD_PATTERN, { message: 'Password must contain at least one letter and one number' })
   password: string;
+
+  // Round 10: date of birth + the terms / accuracy consents, stored with their versions. Optional
+  // here so older clients still register; the site then asks in the "complete your profile" window.
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Enter your date of birth' })
+  dateOfBirth?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  acceptTerms?: boolean;
 }
 
 class LoginDto {
@@ -116,6 +128,8 @@ export class AuthController {
   @Post('register')
   @Throttle(AUTH_THROTTLE)
   async register(@Body() body: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // Before creating anything: a bad / under-13 date of birth is a 400, not an account.
+    if (body.dateOfBirth) validDateOfBirth(body.dateOfBirth);
     try {
       const user = await this.auth.register(body);
       this.sessions.attach(res, user.id);

@@ -19,6 +19,7 @@ describe('WithdrawalsService', () => {
       update: jest.fn(async (_entity: any, _id: any, data: any) => {
         updates.push(data);
       }),
+      findOne: jest.fn(async () => ({ id: 'seller-1', identityStatus: 'unverified' })),
       _saved: saved,
       _updates: updates,
     };

@@ -1,4 +1,4 @@
-import { IsString, IsEnum, Length, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, IsEnum, Length, ValidateIf } from 'class-validator';
 import { WithdrawStatus } from '@wavehub/shared-types';
 
 export class ProcessWithdrawRequestDto {
@@ -13,4 +13,11 @@ export class ProcessWithdrawRequestDto {
   @IsString()
   @Length(1, 1000)
   note?: string;
+
+  // Round 10 (owner): the bank's transaction number for a completed transfer. The service requires
+  // it when a bank transfer is marked Completed.
+  @IsOptional()
+  @IsString()
+  @Length(3, 80)
+  bankTransactionRef?: string;
 }

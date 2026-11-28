@@ -6,6 +6,7 @@ import Footer from './Footer'
 import MobileBottomNav from './MobileBottomNav'
 import VerifyEmailBanner from './VerifyEmailBanner'
 import PageHead from './PageHead'
+import ComplianceGate from './ComplianceGate'
 
 // The static prototype's page skeleton: <div class="app-shell"> holding the sidebar, scrim and
 // <main class="main-panel"> (topbar first), with the site footer and the phone bottom-nav as
@@ -87,6 +88,7 @@ export default function Layout({
       </div>
       <Footer />
       <MobileBottomNav />
+      <ComplianceGate />
     </>
   )
 }

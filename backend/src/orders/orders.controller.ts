@@ -20,6 +20,7 @@ import { MAX_CHAT_FILE_BYTES, OrdersService } from './orders.service';
 import { PurchaseOrderDto } from './dto/purchase-order.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
+import { AcceptOrderDto } from './dto/accept-order.dto';
 import { SendMessageDto } from '../chat/dto/send-message.dto';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUserId } from '../auth/current-user.decorator';
@@ -84,7 +85,8 @@ export class OrdersController {
 
   @Post(':id/accept')
   @HttpCode(HttpStatus.OK)
-  accept(@CurrentUserId() buyerId: string, @Param('id') id: string) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  accept(@CurrentUserId() buyerId: string, @Param('id') id: string, @Body() _dto: AcceptOrderDto) {
     return this.orders.acceptDelivery(buyerId, id);
   }
 

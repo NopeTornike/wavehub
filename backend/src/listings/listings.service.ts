@@ -4,7 +4,8 @@ import { assertGameInScope, type StaffScope } from '../admin/staff-scope';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
 import { ListingFavorite } from './listing-favorite.entity';
-import { AdminRole, KeyInventoryStatus, ListingStatus, ListingType, NotificationType, UserStatus } from '@wavehub/shared-types';
+import { AdminRole, KeyInventoryStatus, ListingStatus, ListingType, NotificationType, UserStatus, ConsentKind, SellerType } from '@wavehub/shared-types';
+import { recordConsent } from '../compliance/consent.util';
 import type { AdminListingSummary, ListingBadge, AdminSteamGameSummary, ListingForEdit, PublicSeller, SellerListingKeySummary } from '@wavehub/shared-types';
 import { User } from '../users/user.entity';
 import { Listing } from './listing.entity';
@@ -40,6 +41,9 @@ function toPublicSeller(seller: User, verified = false): PublicSeller {
     verified,
     sellerRatingAvg: seller.sellerRatingAvg,
     sellerRatingCount: seller.sellerRatingCount,
+    // Round 10: Private / Business / WaveHubX Official, shown on the product page.
+    sellerType: (seller.sellerType as SellerType) ?? SellerType.Private,
+    sellerTypeVerified: seller.sellerTypeVerified ?? false,
   };
 }
 
@@ -139,6 +143,8 @@ export class ListingsService {
       resaleRightsAttestedAt: dto.type === ListingType.DigitalKey ? new Date() : null,
     });
     const saved = await this.listings.save(listing);
+    // Round 10: "I have the legal right to sell this and accept the seller terms" (versioned).
+    await recordConsent(this.listings.manager, sellerId, ConsentKind.SellerListing, { listingId: saved.id });
 
     if (dto.type === ListingType.Service) {
       await this.serviceDetails.save(

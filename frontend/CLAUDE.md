@@ -1628,3 +1628,15 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
 - **`/tournaments/[id]`** teams: W-L from versus matches (`team-wl`), captain crown on the avatar.
 - **`/tournaments/hub`**: `HubWelcome` card (`hw-`): first name, registered n / max, entry fee, links.
 - Left out (rule #6): "Registration Gift" card (no such feature), online dots.
+
+## Round 10 compliance UI (2026-11-28)
+- `components/ConsentCheck.tsx` — one required checkbox; text from `CONSENT_TEXTS` (shared-types) so
+  the stored version matches. Used in `PurchaseConfirmModal` (cart + product page), the order page's
+  accept button, `SellerModal`, `sell/services`, admin Steam keys, tournament `RegistrationModal`
+  and Team Finder registration (paid tournaments only, `isPaidTournament`).
+- `components/ComplianceGate.tsx` (in `Layout`) — DOB + updated terms + accuracy for accounts with
+  `needsUpdate`; not shown on `/pages/*`. Register page asks the DOB.
+- Wallet: bank transfer asks holder name / IBAN / bank name. Admin → Withdrawals: queue (pending +
+  under review) with "under review", complete (bank ref required) and reject, plus a history tab.
+  Admin → Users: "გამყიდველი / ვერიფიკაცია" panel (seller type, identity, DOB, consent history).
+- Product page shows the seller type chip (`.ld-seller-type`).

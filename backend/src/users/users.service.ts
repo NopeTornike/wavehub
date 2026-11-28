@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
-import { AdminRole, AdminUserSummary, ProfileTitle, UserStatus } from '@wavehub/shared-types';
+import { AdminRole, AdminUserSummary, IdentityStatus, ProfileTitle, SellerType, UserStatus } from '@wavehub/shared-types';
 import type { PublicUserSearchResult, StaffGameScopes } from '@wavehub/shared-types';
 import { User } from './user.entity';
 import { ListUsersDto } from './dto/list-users.dto';
@@ -106,7 +106,35 @@ export class UsersService {
       profileTitle: (user.profileTitle as ProfileTitle | null) ?? null,
       profileTitleByStaff: user.profileTitleByStaff ?? false,
       staffScopes: user.adminRole === AdminRole.GameManager ? (user.staffScopes ?? { marketplaceGameIds: [], tournamentGameIds: [] }) : null,
+      dateOfBirth: user.dateOfBirth ?? null,
+      termsVersion: user.termsVersion ?? null,
+      identityStatus: (user.identityStatus as IdentityStatus) ?? IdentityStatus.Unverified,
+      sellerType: (user.sellerType as SellerType) ?? SellerType.Private,
+      sellerTypeVerified: user.sellerTypeVerified ?? false,
     };
+  }
+
+  // Round 10: staff set seller type / identity status / a DOB correction. Returns before + after
+  // for the audit row.
+  async setComplianceByStaff(
+    id: string,
+    patch: { sellerType?: SellerType; sellerTypeVerified?: boolean; identityStatus?: IdentityStatus; dateOfBirth?: string },
+  ): Promise<{ before: AdminUserSummary; after: AdminUserSummary }> {
+    const user = await this.repo.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+    const before = this.toAdminUser(user);
+    const changes: Partial<User> = {};
+    if (patch.sellerType !== undefined) {
+      changes.sellerType = patch.sellerType;
+      // A new type needs verifying again unless staff verify it in the same change.
+      if (patch.sellerType !== user.sellerType && patch.sellerTypeVerified === undefined) changes.sellerTypeVerified = false;
+    }
+    if (patch.sellerTypeVerified !== undefined) changes.sellerTypeVerified = patch.sellerTypeVerified;
+    if (patch.identityStatus !== undefined) changes.identityStatus = patch.identityStatus;
+    if (patch.dateOfBirth !== undefined) changes.dateOfBirth = patch.dateOfBirth;
+    if (Object.keys(changes).length === 0) throw new BadRequestException('Nothing to change');
+    await this.repo.update(id, changes);
+    return { before, after: this.toAdminUser({ ...user, ...changes } as User) };
   }
 
   // Account counts for the admin dashboard. "Today" / "this week" are Tbilisi calendar days

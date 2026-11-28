@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { ListingStatus, ListingType } from '@wavehub/shared-types';
 import { ListingsService } from './listings.service';
 
+// Consent rows are covered by the e2e suite; here the transaction manager is a bare fake.
+jest.mock('../compliance/consent.util', () => ({ ...jest.requireActual('../compliance/consent.util'), recordConsent: jest.fn() }));
+
 // Minimal fake repositories — enough surface for ListingsService's constructor and the methods
 // under test, following the same pattern as wallet.service.spec.ts. Full CRUD/query-builder
 // behavior (browseActive, ownership checks) is better covered once there's a real Postgres to test

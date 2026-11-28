@@ -348,6 +348,9 @@ export interface PublicSeller {
   firstName: string;
   lastName: string;
   avatarUrl: string | null;
+  // Private / Business / Official (round 10); `sellerTypeVerified` = staff checked it.
+  sellerType?: SellerType;
+  sellerTypeVerified?: boolean;
   // Carries the Verified badge (badges/) — set on the listing detail; false on browse cards.
   verified: boolean;
   sellerRatingAvg: string | null;
@@ -733,6 +736,11 @@ export interface PublicWithdrawRequest {
   method: WithdrawMethod;
   status: WithdrawStatus;
   adminNote: string | null;
+  // Bank transfer (round 10): typed payout fields; the bank's transaction number once paid.
+  accountHolderName: string | null;
+  iban: string | null;
+  bankName: string | null;
+  bankTransactionRef: string | null;
   createdAt: string;
   processedAt: string | null;
 }
@@ -1184,10 +1192,21 @@ export interface AdminWithdrawRequestSummary {
   id: string;
   sellerId: string;
   sellerUsername: string;
+  sellerName: string;
   amountWaveCoin: number;
   method: WithdrawMethod;
   payoutDetails: Record<string, string>;
+  accountHolderName: string | null;
+  iban: string | null;
+  bankName: string | null;
+  // The seller's identity status when they asked, and now.
+  identityStatusAtRequest: IdentityStatus | null;
+  identityStatus: IdentityStatus;
   status: WithdrawStatus;
+  adminNote: string | null;
+  bankTransactionRef: string | null;
+  processedByUsername: string | null;
+  processedAt: string | null;
   createdAt: string;
 }
 
@@ -1252,6 +1271,12 @@ export interface AdminUserSummary {
   profileTitle: ProfileTitle | null;
   profileTitleByStaff: boolean;
   staffScopes?: StaffGameScopes | null;
+  // Round 10 compliance.
+  dateOfBirth: string | null;
+  termsVersion: string | null;
+  identityStatus: IdentityStatus;
+  sellerType: SellerType;
+  sellerTypeVerified: boolean;
 }
 
 // Static/legal page CMS — scoped to what Footer.tsx actually links to (About/Contact/Terms/
@@ -2620,6 +2645,13 @@ export interface TeamFinderStats {
   activePlayers: number; // profiles looking for a team
   recruitingTeams: number; // recruiting teams with a free slot
   completeTeams: number; // 5/5 teams
+  // Round 10 (owner): the whole picture.
+  totalPlayers: number; // every Team Finder profile
+  teamsCreated: number; // every team that exists now
+  playersInTeams: number;
+  pendingInvites: number; // open invites + join requests
+  verifiedPlayers: number; // FACEIT-checked profiles
+  registeredInTournaments: number; // teams entered into a tournament
 }
 
 export type TeamFinderSuggestion =
@@ -2633,4 +2665,114 @@ export interface TeamFinderMessage {
   avatarUrl: string | null;
   body: string;
   createdAt: string;
+}
+
+// --- Compliance (owner round 10, 2026-11-28) ---
+// Every consent a user gives is stored append-only in `consent_records` (backend/src/compliance/)
+// with the version of the text they saw. Bump a version (and its text) when the wording changes;
+// TERMS_VERSION bumped => every existing user is asked again (date of birth + terms window).
+
+export enum ConsentKind {
+  Terms = 'terms', // the updated platform terms
+  ProfileAccuracy = 'profile_accuracy', // "the information I gave is correct"
+  DigitalDelivery = 'digital_delivery', // purchase: delivery starts right away
+  OrderReceipt = 'order_receipt', // accept delivery: checked, have access, matches description
+  SellerListing = 'seller_listing', // publish: legal right to sell + seller terms
+  TournamentAge = 'tournament_age', // paid tournament: 18+ and legally allowed
+  TournamentRules = 'tournament_rules', // paid tournament: read and accept the rules
+}
+
+export const TERMS_VERSION = '2026-11-28';
+
+export const CONSENT_VERSIONS: Record<ConsentKind, string> = {
+  [ConsentKind.Terms]: TERMS_VERSION,
+  [ConsentKind.ProfileAccuracy]: '2026-11-28',
+  [ConsentKind.DigitalDelivery]: '2026-11-28',
+  [ConsentKind.OrderReceipt]: '2026-11-28',
+  [ConsentKind.SellerListing]: '2026-11-28',
+  [ConsentKind.TournamentAge]: '2026-11-28',
+  [ConsentKind.TournamentRules]: '2026-11-28',
+};
+
+// The exact (Georgian) text shown next to each checkbox for the current version.
+export const CONSENT_TEXTS: Record<ConsentKind, string> = {
+  [ConsentKind.Terms]: 'გავეცანი და ვეთანხმები WaveHubX-ის განახლებულ მომსახურების პირობებსა და კონფიდენციალურობის პოლიტიკას.',
+  [ConsentKind.ProfileAccuracy]: 'ვადასტურებ, რომ ჩემ მიერ მითითებული ინფორმაცია, მათ შორის დაბადების თარიღი, სწორია.',
+  [ConsentKind.DigitalDelivery]:
+    'ვეთანხმები, რომ ციფრული პროდუქტის მიწოდება დაიწყება შეძენისთანავე და ვიცი, რომ მიწოდების შემდეგ შეკვეთის გაუქმება შეზღუდულია.',
+  [ConsentKind.OrderReceipt]:
+    'ვადასტურებ, რომ შევამოწმე პროდუქტი, მაქვს მასზე წვდომა და მიღებული პროდუქტი შეესაბამება აღწერას.',
+  [ConsentKind.SellerListing]:
+    'ვადასტურებ, რომ მაქვს პროდუქტის გაყიდვის კანონიერი უფლება და ვეთანხმები გამყიდველის მომსახურების პირობებს.',
+  [ConsentKind.TournamentAge]: 'ვადასტურებ, რომ ვარ 18 წლის ან უფროსი ასაკის და მაქვს ტურნირში მონაწილეობის კანონიერი უფლება.',
+  [ConsentKind.TournamentRules]: 'გავეცანი და ვეთანხმები ტურნირში მონაწილეობის პირობებსა და წესებს.',
+};
+
+export interface ConsentRecordView {
+  id: string;
+  kind: ConsentKind;
+  version: string;
+  orderId: string | null;
+  tournamentId: string | null;
+  listingId: string | null;
+  createdAt: string;
+}
+
+// Who sells: shown on the product page, managed (and verified) by staff in Admin → Users.
+export enum SellerType {
+  Private = 'private',
+  Business = 'business',
+  Official = 'official', // WaveHubX's own products
+}
+
+export const SELLER_TYPE_LABELS: Record<SellerType, string> = {
+  [SellerType.Private]: 'Private Seller',
+  [SellerType.Business]: 'Business Seller',
+  [SellerType.Official]: 'Official Product',
+};
+
+// Identity check of an account, set by staff (Admin → Users) after checking an ID document.
+export enum IdentityStatus {
+  Unverified = 'unverified',
+  Pending = 'pending',
+  Verified = 'verified',
+  Rejected = 'rejected',
+}
+
+export const IDENTITY_STATUS_LABELS: Record<IdentityStatus, string> = {
+  [IdentityStatus.Unverified]: 'არ არის ვერიფიცირებული',
+  [IdentityStatus.Pending]: 'მოწმდება',
+  [IdentityStatus.Verified]: 'ვერიფიცირებული',
+  [IdentityStatus.Rejected]: 'უარყოფილი',
+};
+
+// What the "complete your profile" window needs to know (GET /users/me/compliance).
+export interface ComplianceStatus {
+  dateOfBirth: string | null; // YYYY-MM-DD
+  termsVersion: string | null; // last accepted
+  currentTermsVersion: string;
+  needsUpdate: boolean; // no date of birth, or an older terms version
+}
+
+// Whole years old on `today` (Tbilisi date strings, YYYY-MM-DD). Shared so the backend's 18+ check
+// and the frontend's hint agree.
+export function ageOn(dateOfBirth: string, today: string): number {
+  const [by, bm, bd] = dateOfBirth.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  let age = ty - by;
+  if (tm < bm || (tm === bm && td < bd)) age -= 1;
+  return age;
+}
+
+export const MIN_ACCOUNT_AGE = 13;
+export const PAID_TOURNAMENT_MIN_AGE = 18;
+
+// Round 10: a tournament is "paid" when its admin-entered entry fee is something other than empty /
+// 0 / free. Paid tournaments need the 18+ and rules consents and an adult DOB for every player.
+export function isPaidTournament(details: Record<string, string> | null | undefined): boolean {
+  const fee = (details?.entryFee ?? '').trim().toLowerCase();
+  if (!fee) return false;
+  const stripped = fee.replace(/(gel|₾|ლარი|lari|wavecoin|wc)/g, '').trim();
+  if (/^(0+([.,]0+)?|free|უფასო|უფასოა|-|—|–)?$/.test(stripped)) return false;
+  return true;
 }

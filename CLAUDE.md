@@ -70,6 +70,7 @@ runbook is `docs/DEPLOY.md` and the go-live checklist is `docs/LAUNCH_CHECKLIST.
 | `backend/src/marketing/` | Promo codes (spendable, non-withdrawable WaveCoin credit) and homepage banners | `backend/src/marketing/CLAUDE.md` |
 | `backend/src/translations/` | Staff edits of UI text (English + Georgian) over the built-in dictionary, Admin → Translations | `backend/src/translations/CLAUDE.md` |
 | `backend/src/trust/` | Trust & Safety: user reports, explained risk score, hashed login history, warnings/notes/watchlist | `backend/src/trust/CLAUDE.md` |
+| `backend/src/compliance/` | Round 10: stored consent history (text version + user/order/tournament/listing), date of birth, 18+ paid tournaments | `backend/src/compliance/CLAUDE.md` |
 | `backend/src/common/` | Cross-cutting runtime: global exception filter, PII-free request log, `/health`, throttle presets | `backend/src/common/CLAUDE.md` |
 | `backend/src/config/` | Production boot-time config validation (refuses dev defaults in `NODE_ENV=production`) | `backend/src/config/CLAUDE.md` |
 | `packages/shared-types/` | Enums/DTOs shared between backend and frontend | `packages/shared-types/CLAUDE.md` |

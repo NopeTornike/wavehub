@@ -1,5 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
-import { WithdrawMethod, WithdrawStatus } from '@wavehub/shared-types';
+import { IdentityStatus, WithdrawMethod, WithdrawStatus } from '@wavehub/shared-types';
 import { User } from '../users/user.entity';
 
 // A seller's payout request. `amountWaveCoin` is debited from `users.wavecoinBalance` the moment
@@ -29,6 +29,25 @@ export class WithdrawRequest {
   // this from instead; the seller supplies it fresh on each request for now.
   @Column({ type: 'jsonb' })
   payoutDetails: Record<string, string>;
+
+  // Bank transfer details as typed columns (round 10); `payoutDetails` keeps the same values for
+  // older readers and carries the email for PayPal / Wise.
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  accountHolderName: string | null;
+
+  @Column({ type: 'varchar', length: 34, nullable: true })
+  iban: string | null;
+
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  bankName: string | null;
+
+  // The seller's identity status at the moment they asked.
+  @Column({ type: 'varchar', length: 12, nullable: true })
+  identityStatusAtRequest: IdentityStatus | null;
+
+  // The bank's transaction number, required when staff mark a bank transfer completed.
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  bankTransactionRef: string | null;
 
   @Column({ type: 'varchar', default: WithdrawStatus.Pending })
   status: WithdrawStatus;

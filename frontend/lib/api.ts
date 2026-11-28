@@ -1,5 +1,7 @@
 import { prepareCoverImage, shrinkPhoto } from './image-resize'
 import type {
+  ComplianceStatus,
+  ConsentRecordView,
   PlatformActivity,
   TeamFinderMe,
   TeamFinderMessage,
@@ -138,6 +140,8 @@ import type {
   AdminUserSubscriptionSummary,
   SubscriptionAudience,
   SubscriptionPerks,
+  SellerType,
+  IdentityStatus,
 } from '@wavehub/shared-types'
 
 // Admin match create/update body (backend MatchDto) — every field optional, null clears.
@@ -449,6 +453,8 @@ export const api = {
     firstName: string
     lastName: string
     password: string
+    dateOfBirth?: string
+    acceptTerms?: boolean
   }) =>
     request<{ ok: true; user: PublicUser }>('/auth/register', {
       method: 'POST',
@@ -564,6 +570,8 @@ export const api = {
     priceWaveCoin: number
     resaleRightsAttested: true
     attributes?: ItemAttributes
+    // Round 10: the "legal right to sell + seller terms" checkbox (stored with its version).
+    sellerTermsConsent: true
   }) =>
     request<MyListing>('/listings', {
       method: 'POST',
@@ -581,6 +589,7 @@ export const api = {
     description: string
     priceWaveCoin: number
     attributes: ItemAttributes
+    sellerTermsConsent: true
   }) =>
     request<MyListing>('/listings', {
       method: 'POST',
@@ -596,6 +605,7 @@ export const api = {
     description: string
     requirementsSchema: RequirementField[]
     faq: FaqEntry[]
+    sellerTermsConsent: true
   }) => request<MyListing>('/listings', { method: 'POST', body: JSON.stringify({ ...payload, type: 'service' }) }),
   getMyListing: (id: string) => request<ListingForEdit>(`/listings/mine/${id}`),
   adminGetListing: (id: string) => request<ListingForEdit>(`/admin/listings/${id}`),
@@ -749,7 +759,7 @@ export const api = {
     request<unknown>(`/reviews/${reviewId}/reply`, { method: 'POST', body: JSON.stringify({ body }) }),
 
   // --- Orders --- (also not wrapped in `{ ok: true, ... }`, same as the marketplace endpoints)
-  purchase: (payload: { listingId: string; packageId?: string; requirementsAnswers?: Record<string, unknown> }) =>
+  purchase: (payload: { listingId: string; packageId?: string; requirementsAnswers?: Record<string, unknown>; deliveryConsent: true }) =>
     request<PublicOrderDetail>('/orders', { method: 'POST', body: JSON.stringify(payload) }),
 
   quoteOrder: (listingId: string, packageId?: string) =>
@@ -771,7 +781,8 @@ export const api = {
 
   addDeliveryFile: (id: string, file: File) => upload<unknown>(`/orders/${id}/delivery-files`, file),
 
-  acceptDelivery: (id: string) => request<unknown>(`/orders/${id}/accept`, { method: 'POST' }),
+  // Round 10: requires the "checked, have access, matches description" checkbox.
+  acceptDelivery: (id: string, receiptConsent: true) => request<unknown>(`/orders/${id}/accept`, { method: 'POST', body: JSON.stringify({ receiptConsent }) }),
 
   requestRevision: (id: string, reason: string) =>
     request<unknown>(`/orders/${id}/request-revision`, {
@@ -859,7 +870,7 @@ export const api = {
   listWalletTransactions: (limit = 20, offset = 0) =>
     request<PublicWalletTransaction[]>(`/wallet/transactions?limit=${limit}&offset=${offset}`),
 
-  requestWithdrawal: (payload: { amountWaveCoin: number; method: WithdrawMethod; payoutDetails: Record<string, string> }) =>
+  requestWithdrawal: (payload: { amountWaveCoin: number; method: WithdrawMethod; payoutDetails?: Record<string, string>; accountHolderName?: string; iban?: string; bankName?: string }) =>
     request<PublicWithdrawRequest>('/withdrawals', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -959,11 +970,22 @@ export const api = {
 
   adminListPendingWithdrawals: () => request<AdminWithdrawRequestSummary[]>('/withdrawals/pending'),
 
-  adminProcessWithdrawal: (id: string, status: WithdrawStatus, note?: string) =>
+  adminProcessWithdrawal: (id: string, status: WithdrawStatus, note?: string, bankTransactionRef?: string) =>
     request<PublicWithdrawRequest>(`/withdrawals/${id}/process`, {
       method: 'POST',
-      body: JSON.stringify({ status, note }),
+      body: JSON.stringify({ status, note, ...(bankTransactionRef ? { bankTransactionRef } : {}) }),
     }),
+
+  adminListWithdrawalHistory: () => request<AdminWithdrawRequestSummary[]>('/withdrawals/history'),
+
+  // --- Compliance (round 10) --- (backend/src/compliance/)
+  getCompliance: () => request<ComplianceStatus>('/compliance/me'),
+  completeCompliance: (dateOfBirth: string) =>
+    request<ComplianceStatus>('/compliance/me', { method: 'POST', body: JSON.stringify({ dateOfBirth, acceptTerms: true, confirmAccuracy: true }) }),
+  listMyConsents: () => request<ConsentRecordView[]>('/compliance/me/consents'),
+  adminUserConsents: (id: string) => request<ConsentRecordView[]>(`/admin/users/${id}/consents`),
+  adminSetUserCompliance: (id: string, patch: { sellerType?: SellerType; sellerTypeVerified?: boolean; identityStatus?: IdentityStatus; dateOfBirth?: string; reason: string }) =>
+    request<AdminUserSummary>(`/admin/users/${id}/compliance`, { method: 'POST', body: JSON.stringify(patch) }),
 
   adminListUsers: (params: { query?: string; status?: UserStatus; limit?: number; offset?: number } = {}) => {
     const search = new URLSearchParams()
@@ -1334,7 +1356,7 @@ export const api = {
 
   listMyTournamentRegistrations: () => request<string[]>('/tournaments/mine'),
 
-  registerForTournament: (id: string, payload: { inGameName: string; inGameId: string; discord: string }) =>
+  registerForTournament: (id: string, payload: { inGameName: string; inGameId: string; discord: string; ageConsent?: boolean; rulesConsent?: boolean }) =>
     request<PublicTournamentSummary>(`/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify(payload) }),
   // Public username search (topbar suggestions, marketplace search) — active accounts, ≤8.
   searchUsers: (q: string) => request<PublicUserSearchResult[]>(`/users/search?q=${encodeURIComponent(q)}`),
@@ -1343,7 +1365,7 @@ export const api = {
 
   registerTournamentTeam: (
     id: string,
-    payload: { name: string; discord: string; tag?: string; coachName?: string; players: Array<{ player: string; inGameName: string; inGameId: string }> },
+    payload: { name: string; discord: string; tag?: string; coachName?: string; ageConsent?: boolean; rulesConsent?: boolean; players: Array<{ player: string; inGameName: string; inGameId: string }> },
   ) =>
     request<PublicTournamentTeam>(`/tournaments/${id}/teams`, { method: 'POST', body: JSON.stringify(payload) }),
 
@@ -1541,6 +1563,6 @@ export const api = {
     request<TeamFinderMe>(`/team-finder/invites/${inviteId}/${action}`, { method: 'POST' }),
   teamFinderMessages: () => request<TeamFinderMessage[]>('/team-finder/team/messages'),
   teamFinderPostMessage: (body: string) => request<TeamFinderMessage[]>('/team-finder/team/messages', { method: 'POST', body: JSON.stringify({ body }) }),
-  teamFinderRegister: (tournamentId: string) =>
-    request<PublicTournamentTeam>('/team-finder/team/register', { method: 'POST', body: JSON.stringify({ tournamentId }) }),
+  teamFinderRegister: (tournamentId: string, consents: { ageConsent?: boolean; rulesConsent?: boolean } = {}) =>
+    request<PublicTournamentTeam>('/team-finder/team/register', { method: 'POST', body: JSON.stringify({ tournamentId, ...consents }) }),
 }

@@ -14,7 +14,8 @@ import type {
   TeamFinderSuggestion,
   TeamFinderTeam,
 } from '@wavehub/shared-types'
-import { TEAM_FINDER_ROLES, TEAM_FINDER_SIZE, TournamentStatus } from '@wavehub/shared-types'
+import { ConsentKind, isPaidTournament, TEAM_FINDER_ROLES, TEAM_FINDER_SIZE, TournamentStatus } from '@wavehub/shared-types'
+import ConsentCheck from '../../components/ConsentCheck'
 import Layout from '../../components/Layout'
 import Avatar from '../../components/Avatar'
 import ProfileForm from '../../components/team-finder/ProfileForm'
@@ -1041,6 +1042,10 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
   const cs2 = games.find((g) => g.slug === 'cs2')
   const [list, setList] = useState<PublicTournamentSummary[] | null>(null)
   const [done, setDone] = useState<string[]>([])
+  // Round 10: a paid tournament opens the two required ticks before registering.
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [ageOk, setAgeOk] = useState(false)
+  const [rulesOk, setRulesOk] = useState(false)
   useEffect(() => {
     if (!cs2) return
     let alive = true
@@ -1053,11 +1058,22 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
     }
   }, [cs2])
 
-  const register = (t: PublicTournamentSummary) =>
-    api
-      .teamFinderRegister(t.id)
-      .then(() => setDone((d) => [...d, t.id]))
+  const register = (t: PublicTournamentSummary) => {
+    const paid = isPaidTournament(t.details)
+    if (paid && confirming !== t.id) {
+      setConfirming(t.id)
+      setAgeOk(false)
+      setRulesOk(false)
+      return
+    }
+    return api
+      .teamFinderRegister(t.id, paid ? { ageConsent: true, rulesConsent: true } : {})
+      .then(() => {
+        setDone((d) => [...d, t.id])
+        setConfirming(null)
+      })
       .catch((err) => onError(errorMessage(err, 'რეგისტრაცია ვერ მოხერხდა.')))
+  }
 
   return (
     <div className="tf-register">
@@ -1089,9 +1105,15 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
                   დარეგისტრირებულია ✓
                 </Link>
               ) : (
-                <button type="button" className="tf-btn primary small" onClick={() => register(t)}>
-                  რეგისტრაცია
+                <button type="button" className="tf-btn primary small" disabled={confirming === t.id && (!ageOk || !rulesOk)} onClick={() => void register(t)}>
+                  {confirming === t.id ? 'დადასტურება' : 'რეგისტრაცია'}
                 </button>
+              )}
+              {confirming === t.id && !done.includes(t.id) && (
+                <div className="tf-consents">
+                  <ConsentCheck kind={ConsentKind.TournamentAge} checked={ageOk} onChange={setAgeOk} text="ვადასტურებ, რომ გუნდის ყველა წევრი არის 18 წლის ან უფროსი და აქვს ტურნირში მონაწილეობის კანონიერი უფლება." />
+                  <ConsentCheck kind={ConsentKind.TournamentRules} checked={rulesOk} onChange={setRulesOk} />
+                </div>
               )}
             </li>
           ))}

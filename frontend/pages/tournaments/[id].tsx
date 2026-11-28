@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type CSSProperties } from 'react'
 import type { MyTournamentEntry, PublicTournamentMatch, PublicTournamentSummary, PublicTournamentTeam, TournamentPlayerLookup } from '@wavehub/shared-types'
-import { TOURNAMENT_DETAIL_KEYS, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
+import { ConsentKind, isPaidTournament, TOURNAMENT_DETAIL_KEYS, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
+import ConsentCheck from '../../components/ConsentCheck'
 import Layout from '../../components/Layout'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -119,6 +120,9 @@ function RegistrationModal({
   )
   const [logo, setLogo] = useState<File | null>(null)
   const [agreed, setAgreed] = useState(false)
+  // Round 10 (owner): paid tournaments — 18+ / legal right; checked against every player's DOB.
+  const paid = isPaidTournament(tournament.details)
+  const [ageOk, setAgeOk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -154,6 +158,8 @@ function RegistrationModal({
     }
     if (!DISCORD_CONTACT.test(discord.trim())) return setError('Discord: ჩაწერეთ მოსაწვევი ბმული (https://discord.gg/…) ან Discord-ის მომხმარებლის სახელი.')
     if (!agreed) return setError('დაეთანხმეთ ტურნირის წესებს.')
+    if (paid && !ageOk) return setError('ფასიან ტურნირზე დაადასტურეთ, რომ 18 წლის ან უფროსი ხართ.')
+    const consents = paid ? { ageConsent: true, rulesConsent: true } : {}
     setBusy(true)
     try {
       if (squad) {
@@ -162,11 +168,12 @@ function RegistrationModal({
           discord: discord.trim(),
           tag: tag.trim() || undefined,
           coachName: coach.trim() || undefined,
+          ...consents,
           players: players.map((p) => ({ player: p.account!.id, inGameName: p.inGameName, inGameId: p.inGameId })),
         })
         if (logo) await api.uploadMyTeamLogo(tournament.id, logo).catch(() => undefined)
       } else {
-        await api.registerForTournament(tournament.id, { inGameName: players[0].inGameName, inGameId: players[0].inGameId, discord: discord.trim() })
+        await api.registerForTournament(tournament.id, { inGameName: players[0].inGameName, inGameId: players[0].inGameId, discord: discord.trim(), ...consents })
       }
       onDone()
     } catch (err) {
@@ -275,8 +282,18 @@ function RegistrationModal({
             </div>
             <label className="tr-agree">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>ვეთანხმები ტურნირის წესებს{squad ? ' და ვადასტურებ, რომ თანაგუნდელები თანახმა არიან მონაწილეობაზე' : ''}.</span>
+              <span>{paid ? 'გავეცანი და ვეთანხმები ტურნირში მონაწილეობის პირობებსა და წესებს' : 'ვეთანხმები ტურნირის წესებს'}{squad ? ' და ვადასტურებ, რომ თანაგუნდელები თანახმა არიან მონაწილეობაზე' : ''}.</span>
             </label>
+            {paid && (
+              <ConsentCheck
+                kind={ConsentKind.TournamentAge}
+                checked={ageOk}
+                onChange={setAgeOk}
+                disabled={busy}
+                text={squad ? 'ვადასტურებ, რომ გუნდის ყველა წევრი არის 18 წლის ან უფროსი და აქვს ტურნირში მონაწილეობის კანონიერი უფლება.' : undefined}
+              />
+            )}
+            {paid && <p className="seller-status">ფასიანი ტურნირი: ასაკი მოწმდება თითოეული მოთამაშის ანგარიშის დაბადების თარიღით.</p>}
             <p className="seller-status">
               {squad ? 'გუნდი დადასტურდება ტურნირის ადმინისტრაციის მიერ. ' : ''}თამაშის ID-ს ხედავს მხოლოდ ადმინისტრაცია და შენი გუნდი.
             </p>
@@ -290,7 +307,7 @@ function RegistrationModal({
             <button className="secondary-seller-action" type="button" onClick={onClose}>
               გაუქმება
             </button>
-            <button className="seller-submit-button" type="submit" disabled={busy}>
+            <button className="seller-submit-button" type="submit" disabled={busy || !agreed || (paid && !ageOk)}>
               {busy ? 'იგზავნება…' : squad ? 'გუნდის რეგისტრაცია' : 'რეგისტრაცია'}
             </button>
           </div>
