@@ -10,7 +10,7 @@ import { gameCover, gameDisplayName, gameTile } from '../lib/games'
 import { listingKind, normalizeAccountStatus } from '../components/ProductCard'
 import RankIcon from '../components/RankIcon'
 import { useCoachingFromPrice } from '../lib/coaching-price'
-import HomeBanners, { useBanners } from '../components/HomeBanners'
+import HomeBanners, { sameSitePath, useBanners } from '../components/HomeBanners'
 import { BannerVideo, useBannerRotation, useSwipe } from '../components/BannerSlides'
 import { useFavorites } from '../lib/favorites'
 import { gel } from '../lib/money'
@@ -896,7 +896,7 @@ function HeroBanner({ banner, banners, rotation }: { banner: PublicBanner; banne
   const swipe = useSwipe(rotation.prev, rotation.next)
   const title = banner.title?.trim()
   const subtitle = banner.subtitle?.trim()
-  const link = banner.linkUrl
+  const link = sameSitePath(banner.linkUrl)
   const external = !!link && !link.startsWith('/')
   // Video links use the entire banner as their trigger; their CMS CTA becomes a resume action
   // only while the video is paused, so it never obscures active playback.

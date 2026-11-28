@@ -25937,5 +25937,62 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 
 /* Owner round 10 home order (Featured → Coaching → Tournament → Leaderboards → the rest) is the
    JSX order; the prototype's `order: 1/2/3` on these sections pushed Coaching & Tournaments below
-   the leaderboard, banners and CTA. */
-.home-competition-section, .home-how-section, .home-dashboard-main .home-how-section { order: 0 !important; }
+   the leaderboard, banners and CTA. Desktop only: at ≤1250px the block at "Home section order"
+   (dashboard 1, featured items 2, the rest 3) already gives that order, and an unscoped order 0
+   lifted Coaching & Tournaments above the marketplace on phones (found 2026-11-28). */
+@media (min-width: 1251px) { .home-competition-section, .home-how-section, .home-dashboard-main .home-how-section { order: 0 !important; } }
+
+/* Visual sweep 2026-11-28 (owner: "stretched images, unsymmetrical things").
+   Home featured items: two cards stretched over the full row turned each listing screenshot into a
+   ~4.5:1 strip (heads and UI cut off). Cards now keep a fixed width and a 16:9 photo, centred. */
+.home-page .home-featured-list { grid-template-columns: repeat(auto-fit, minmax(240px, 330px)) !important; justify-content: center; gap: 14px; padding: 0 14px; }
+.home-featured-image { min-height: 0; aspect-ratio: 16 / 9; }
+.home-featured-copy h3 { font-size: 14.5px; }
+.home-featured-copy > p { font-size: 11.5px; }
+.home-featured-copy footer a { font-size: 11.5px; padding: 0 12px; }
+@media (max-width: 560px) { .home-page .home-featured-list { grid-template-columns: 1fr !important; } }
+
+/* Product page: "report listing" was alone in the left half under two side-by-side buttons. */
+.detail-secondary-actions > .report-link:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; min-height: 40px; }
+
+/* Coach profile: the quote card sat in the left half of a two-column row with nothing on the
+   right when the coach has no intro video; and the Games / Languages cards stretched their
+   heading rows, pushing the content to the middle of the card. */
+.coach-overview-top > :only-child { grid-column: 1 / -1; }
+.coach-info-card { align-content: start; }
+
+/* Tournaments leaderboard: with only two ranked players the third podium place was invisible,
+   so the podium looked shifted left. It now shows an empty #3 place. */
+.tl-player.empty { min-height: 150px; border: 1px dashed rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .015); display: grid; place-items: center; }
+.tl-player.empty::after { color: rgba(255, 255, 255, .18); font-size: 28px; font-weight: 900; content: '3'; }
+
+/* Tournament page, info tab: the three columns made the description a narrow ~340px strip with
+   long empty columns either side (an older !important rule also beat the round-10 widening).
+   Facts and the info list now sit side by side, the description runs full width below in two
+   balanced columns of cards. The info list's labels no longer get squeezed to one letter per line
+   ("M a t c h e s") by long values; the organizer's Discord button no longer leaves its card. */
+@media (min-width: 801px) {
+  .prejoin-details .prejoin-grid:has(.prejoin-facts) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) !important; grid-template-areas: 'facts info' 'about about'; gap: 22px !important; }
+  .prejoin-grid:has(.prejoin-facts) > .prejoin-facts { grid-area: facts; }
+  .prejoin-grid:has(.prejoin-facts) > .prejoin-info { grid-area: info; }
+  .prejoin-grid:has(.prejoin-facts) > .prejoin-about { grid-area: about; border-inline: 0 !important; border-top: 1px solid rgba(255, 255, 255, .1); padding: 20px 0 0 !important; }
+  .prejoin-about-body .rich-cards { display: block; columns: 2; column-gap: 14px; }
+  .prejoin-about-body .rich-cards > * { break-inside: avoid; margin-bottom: 14px; }
+}
+.prejoin-info p > span { grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr) !important; }
+.prejoin-info strong { overflow-wrap: anywhere; }
+.prejoin-about > div > a { max-width: 100%; white-space: normal; }
+/* Tournament register bar: the fee value ran into the Register button (column gap was 0). */
+.prejoin-register { column-gap: 18px !important; }
+/* Home services tiles on phones: "Accounts • Items" wrapped to two lines next to the arrow while
+   its neighbour stayed on one, so the two titles in a row sat at different heights. */
+@media (max-width: 620px) { .hs-copy small { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; } }
+/* Product description lists: each item is its own bordered row (.detail-section li), whose padding
+   overrode the rich-text bullet indent, so the dot sat on the row's top-left corner. */
+.detail-section .rich-text li { padding-left: 28px; }
+.detail-section .rich-text li::before { left: 13px; top: calc(10px + .68em); }
+/* Product gallery on phones: a 300px-tall frame around a wide screenshot left ~60px empty bands
+   above and below the photo. A 4:3 frame still leaves room for the badges and the counter. */
+@media (max-width: 620px) { .detail-hero-image { min-height: 0; aspect-ratio: 4 / 3; } }
+/* Coach profile language badges: 3:2 / 2:1 flag files were drawn into a 16×16 square (squashed). */
+.coach-profile-badge img { width: 21px; height: 14px; object-fit: cover; border-radius: 2px; }

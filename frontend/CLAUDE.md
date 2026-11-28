@@ -1664,3 +1664,27 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
 - **Stale client after a deploy** (`lib/build-check.ts`, in `_app`): every 5 minutes while visible
   it compares the live `buildId` with the page's; when they differ the next in-app navigation is a
   full page load — this is what showed "sometimes the old version".
+- **Home section order is desktop-only CSS**: the `order: 0 !important` that lifts Coaching &
+  Tournaments above the leaderboard is inside `@media (min-width: 1251px)`. At ≤1250px the
+  "Home section order" block (dashboard 1, featured items 2, the rest 3) already gives the right
+  order; unscoped, it moved Coaching & Tournaments above the marketplace on phones.
+
+## Visual sweep (2026-11-28, stretched / lopsided layouts)
+- **Banner photos with baked-in bars**: `HomeBanners` `measurePhoto()` reads a ≤400px copy of a
+  photo-only banner and trims flat white / black / transparent edges (the CS2 Team Coaching PNG had
+  white bars), then sets the ratio, `background-size` and `background-position` to show only the
+  art. A cross-origin file without CORS taints the canvas → falls back to the whole photo.
+  `sameSitePath()` opens a full `https://<this site>/…` banner link in place (it opened a new tab);
+  the hero banner uses it too.
+- **Home featured items**: fixed-width (≤330px) centred cards with a 16:9 photo, not two cards
+  stretched over the row (screenshots became 4.5:1 strips).
+- **Product page**: the lone "report listing" button spans the row; description bullets sit
+  inside their row (`.detail-section` li padding had pushed the dot onto the corner); phone
+  gallery frame is 4:3 instead of a 300px-tall box around a wide screenshot.
+- **Coach profile**: a lone quote card spans the overview row; info cards align to the top; the
+  language-badge flags are 21×14 `object-fit: cover` (were squashed into 16×16).
+- **Tournaments**: an empty #3 podium place is drawn (dashed) so two players don't look shifted.
+  Tournament info tab (≥801px): facts + info list side by side, About full width below in two
+  CSS columns of cards (an older `!important` 3-column rule had kept it a narrow strip); info-list
+  labels keep ≥96px (they wrapped one letter per line); register bar has a column gap.
+- **Phone services tiles**: subtitles stay on one line so titles in a row line up.
