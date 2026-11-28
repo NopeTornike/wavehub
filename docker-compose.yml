@@ -18,7 +18,10 @@ x-logging: &default-logging
 
 services:
   caddy:
-    image: caddy:2-alpine
+    # Stock Caddy 2.11.4 + the rate_limit plugin (deploy/caddy/Dockerfile; limits in deploy/Caddyfile).
+    build:
+      context: ./deploy/caddy
+    image: wavehub-caddy:2.11.4-ratelimit
     restart: unless-stopped
     ports:
       # IPv4 only (2026-11-28): published on [::] too, the web ports were reachable straight over the

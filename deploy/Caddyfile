@@ -18,6 +18,8 @@
 
 {
 	email {$ACME_EMAIL}
+	# rate_limit is a plugin directive (deploy/caddy/Dockerfile); run it before anything else.
+	order rate_limit before basic_auth
 	# 2026-11-27: a UDP flood (OVH scrubbing log 22:11-23:06) hit the HTTP/3 (QUIC) listener on
 	# UDP 443 and Caddy grew to 6-7 GB until the kernel OOM-killed it in a loop, freezing the whole
 	# VPS (SSH included). HTTP/3 is off and UDP isn't published (docker-compose.yml); TCP-only
@@ -49,6 +51,51 @@
 		-Server
 	}
 
+	# Request limits (2026-11-28, after an HTTP flood OOM-killed Caddy). A request over a limit gets an
+	# immediate 429 + Retry-After instead of waiting in memory for a busy upstream, so a flood costs
+	# almost nothing however many IPs it comes from. {client_ip} is the real visitor (CF-Connecting-IP,
+	# trusted only from Cloudflare). BOG's signed callbacks are never limited. Pages are mostly served
+	# from Cloudflare's cache (header below), so the page limits only see cache misses.
+	#   ip_*  — one visitor;  all_* — everyone together (protects Next.js / the backend + memory).
+	#   Per-IP numbers are loose on purpose: Georgian mobile carriers put many people behind one IP.
+	rate_limit {
+		zone ip_pages {
+			match {
+				not path /api/* /_next/* /assets/*
+			}
+			key {client_ip}
+			events 60
+			window 10s
+		}
+		zone ip_api {
+			match {
+				path /api/*
+				not path /api/payments/bog/callback /api/subscriptions/bog-callback /api/uploads/*
+			}
+			key {client_ip}
+			events 150
+			window 10s
+		}
+		zone all_pages {
+			match {
+				not path /api/* /_next/* /assets/*
+			}
+			key static
+			events 1500
+			window 10s
+		}
+		zone all_api {
+			match {
+				path /api/*
+				not path /api/payments/bog/callback /api/subscriptions/bog-callback
+			}
+			key static
+			events 4000
+			window 10s
+		}
+		sweep_interval 1m
+	}
+
 	handle_path /api/* {
 		# Largest legitimate upload is a 25 MB coach intro video plus multipart overhead. Every route
 		# has its own smaller multer limit (2 MB user photos, 5 MB staff art, 8 MB banners, 20 MB
@@ -68,6 +115,14 @@
 	}
 
 	handle {
+		# Pages are the same for every visitor (static Next.js, no cookies, the query string is read
+		# client-side), so Cloudflare may keep them for 60 s (Cache Rule "Cache pages at the edge (flood
+		# shield)": edge = this header, browsers don't cache, query string ignored). A page flood then
+		# hits Cloudflare's cache, not this server. `?` only fills it in when Next sent none (its
+		# /_next/static files keep their own immutable header). After a frontend deploy the edge may
+		# serve the previous HTML for up to 60 s.
+		header ?Cache-Control "public, max-age=0, s-maxage=60"
+
 		# Fail fast instead of queueing (2026-11-28 HTTP flood, ~1,500 req/s on "/" through Cloudflare):
 		# with Go's default 30 s dial timeout every flood request waited on the saturated Next.js
 		# server, Caddy hit its 768 MB cap and was OOM-killed four times in 90 s -> Cloudflare 522 for
