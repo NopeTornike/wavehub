@@ -25934,3 +25934,8 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
    no crop, at most 380px tall and centred on wide screens. */
 .home-banner.is-shaped { aspect-ratio: var(--banner-ratio); min-height: 0; padding: 0; width: 100%; max-width: calc(380px * var(--banner-ratio)); margin-inline: auto; background-size: cover; }
 @media (max-width: 620px) { .home-banner.is-shaped { max-width: none; } }
+
+/* Owner round 10 home order (Featured → Coaching → Tournament → Leaderboards → the rest) is the
+   JSX order; the prototype's `order: 1/2/3` on these sections pushed Coaching & Tournaments below
+   the leaderboard, banners and CTA. */
+.home-competition-section, .home-how-section, .home-dashboard-main .home-how-section { order: 0 !important; }
