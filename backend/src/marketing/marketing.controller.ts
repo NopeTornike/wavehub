@@ -13,6 +13,7 @@ import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { MarketingService } from './marketing.service';
 import { BannerDto, CreateBannerDto, CreatePromoCodeDto, PublicBannersQueryDto, RedeemPromoDto, UpdatePromoCodeDto } from './dto/marketing.dto';
+import { EdgeCache, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Guessing codes is the abuse surface: 5 tries a minute per IP, verified accounts only.
 const REDEEM_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
@@ -33,6 +34,7 @@ export class MarketingController {
 
   // --- Public / users ---
 
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('banners')
   publicBanners(@Query() query: PublicBannersQueryDto) {
     return this.marketing.listPublicBanners(query.placement);

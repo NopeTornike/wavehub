@@ -8,6 +8,7 @@ import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { TranslationsService } from './translations.service';
 import { UpsertTranslationDto } from './dto/translation.dto';
+import { EdgeCache, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Content Management (Super Admin + Main Administrator), the same roles as the CMS pages.
 const TRANSLATION_ROLES = [AdminRole.MainAdministrator];
@@ -20,6 +21,7 @@ export class TranslationsController {
   ) {}
 
   // Public: every visitor's browser applies these over the built-in texts.
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('translations')
   publicMap() {
     return this.translations.publicMap();

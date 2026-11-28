@@ -8,6 +8,7 @@ import { AdminAuditService } from '../admin/admin-audit.service';
 import { CoachingPackagesService } from './coaching-packages.service';
 import { UpdateCoachingPackageDto } from './dto/coaching-package.dto';
 import { COACH_MANAGEMENT_ROLES } from './coaches.controller';
+import { EdgeCache, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Platform coaching packages: public list; staff view; Super Admin edits (prices are money), audit-logged.
 @Controller()
@@ -17,6 +18,7 @@ export class CoachingPackagesController {
     private readonly audit: AdminAuditService,
   ) {}
 
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('coaching-packages')
   listActive() {
     return this.packages.listActive();

@@ -21,6 +21,7 @@ import { TeamStatusDto } from './dto/team-status.dto';
 import { AutoGroupsDto, BrMatchesDto, MatchDto, MatchResultsDto, MatchRoomDto, RoundRobinDto, TeamGroupDto } from './dto/match.dto';
 import { LeaderboardEntryDto, LeaderboardQueryDto, LeaderboardVisibilityDto, RankingQueryDto } from './dto/leaderboard.dto';
 import { TournamentLeaderboardService } from './tournament-leaderboard.service';
+import { EdgeCache, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Same trio as backend/src/coaching/coaches.controller.ts's COACH_MANAGEMENT_ROLES — tournaments
 // aren't in SPECIFICATION.md at all (genuinely new scope, see LAUNCH_PLAN.md §2b), so there's no
@@ -35,6 +36,7 @@ export class TournamentsController {
     private readonly leaderboard: TournamentLeaderboardService,
   ) {}
 
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('tournaments')
   browse(@Query() query: BrowseTournamentsDto) {
     return this.tournaments.browse(query);
@@ -59,12 +61,14 @@ export class TournamentsController {
 
   // The hand-entered leaderboard (owner 2026-11-10); `visible: false` when staff hid it.
   // Registered before GET tournaments/:id.
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('tournaments/leaderboard')
   publicLeaderboard(@Query() query: LeaderboardQueryDto) {
     return this.leaderboard.publicBoard(query.gameId);
   }
 
   // The Tournament Ranking page (owner 2026-11-19): top 10 players or teams.
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('tournaments/ranking')
   ranking(@Query() query: RankingQueryDto) {
     return this.leaderboard.ranking(query.kind, query.gameId);

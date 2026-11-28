@@ -99,6 +99,38 @@ describe('production hardening (e2e)', () => {
     });
   });
 
+  // Cloudflare stores only responses carrying a public s-maxage (common/edge-cache.ts), and serves
+  // them to everyone regardless of cookies — so the header must be on same-for-everyone reads only.
+  describe('edge cache headers', () => {
+    const cacheControl = async (path: string, cookie?: string) => {
+      const res = await fetch(`${ctx.baseUrl}${path}`, { headers: cookie ? { cookie } : {} });
+      return { status: res.status, value: res.headers.get('cache-control') ?? '' };
+    };
+
+    it('public same-for-everyone reads are cacheable at the edge, browsers still revalidate', async () => {
+      for (const path of ['/listings', '/banners', '/stats/online', '/tournaments', '/coaches', '/translations', '/coaching-packages']) {
+        const { status, value } = await cacheControl(path);
+        expect([path, status]).toEqual([path, 200]);
+        expect([path, value]).toEqual([path, 'public, max-age=0, s-maxage=15, stale-while-revalidate=15, stale-if-error=3600']);
+      }
+      expect((await cacheControl('/categories')).value).toContain('s-maxage=60');
+      // Same answer with a session cookie — the cached copy is identical for a signed-in visitor.
+      expect((await cacheControl('/listings', seller.client.sessionCookie)).value).toContain('s-maxage=15');
+    });
+
+    it('errors, per-visitor and per-user routes never get it', async () => {
+      const never = [
+        await cacheControl('/listings?notAField=1'), // 400 from the whitelist ValidationPipe
+        await cacheControl('/content/no-such-page'), // 404 from a cached route
+        await cacheControl('/listings/00000000-0000-4000-8000-000000000000'), // view-counted detail
+        await cacheControl('/auth/me', seller.client.sessionCookie),
+        await cacheControl('/me/wave-rank', seller.client.sessionCookie),
+        await cacheControl('/listings/mine', seller.client.sessionCookie),
+      ];
+      for (const { value } of never) expect(value).not.toMatch(/public|s-maxage/);
+    });
+  });
+
   describe('maintenance mode', () => {
     it('blocks non-admin writes with 503, keeps reads/admin/login/webhooks working, then recovers', async () => {
       const on = await admin.client.post('/admin/platform-settings', { maintenanceMode: true });

@@ -38,6 +38,7 @@ import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { AdminListingSearchDto, SetFeaturedDto, SetSoldDto, SetVerifiedDto, SetManualBadgesDto, SetCoverOverlayDto, SetPinnedDto } from './dto/admin-listings.dto';
 import { CurrentStaffScope, scopeGameIds, type StaffScope } from '../admin/staff-scope';
+import { EdgeCache, EDGE_CACHE_LONG, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Listing moderation roles. A Game Manager (owner 2026-11-06) gets the same moderation and edit
 // actions, limited to its marketplace games — every such route checks the listing's game first.
@@ -53,16 +54,19 @@ export class ListingsController {
     private readonly audit: AdminAuditService,
   ) {}
 
+  @EdgeCache(EDGE_CACHE_LONG)
   @Get('categories')
   listCategories() {
     return this.listings.listCategories();
   }
 
+  @EdgeCache(EDGE_CACHE_LONG)
   @Get('games')
   listGames() {
     return this.listings.listGames();
   }
 
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('listings')
   browse(@Query() query: BrowseListingsDto) {
     return this.listings.browseActive(query);

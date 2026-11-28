@@ -19,6 +19,7 @@ import { AdminGuard } from '../admin/admin-role.guard';
 import { RequireAdminRole } from '../admin/require-admin-role.decorator';
 import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
+import { EdgeCache, EDGE_CACHE_SHORT } from '../common/edge-cache';
 
 // Roles per SPECIFICATION.md §5.13's per-role Coach Management CAN lists — Operation Lead
 // (§5.13.2: "approve/reject coach verification"), Main Administrator (§5.13.3: same wording),
@@ -145,6 +146,7 @@ export class CoachesController {
     return this.coaches.favoriteIds(userId);
   }
 
+  @EdgeCache(EDGE_CACHE_SHORT)
   @Get('coaches')
   browse(@Query() query: BrowseCoachesDto) {
     return this.coaches.browseVerified(query);

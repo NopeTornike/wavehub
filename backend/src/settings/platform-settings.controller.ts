@@ -9,6 +9,7 @@ import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { PLATFORM_SETTINGS_SINGLETON_ID } from './platform-settings.entity';
 import { AdminRole } from '@wavehub/shared-types';
+import { EdgeCache, EDGE_CACHE_LONG } from '../common/edge-cache';
 
 // Super Admin only for both view and edit — SPECIFICATION.md §5.13.1 is the only role section
 // whose CAN list includes "Platform Settings" at all; every other role's CANNOT list explicitly
@@ -62,12 +63,14 @@ export class PlatformSettingsController {
 export class PlatformTimingsController {
   constructor(private readonly settings: PlatformSettingsService) {}
 
+  @EdgeCache(EDGE_CACHE_LONG)
   @Get('timings')
   timings() {
     return this.settings.getTimings();
   }
 
   // Which optional public blocks are switched on (owner 2026-11-10). Only these booleans.
+  @EdgeCache(EDGE_CACHE_LONG)
   @Get('features')
   features() {
     return this.settings.getFeatures();

@@ -67,6 +67,11 @@ export class Client {
   ip = `10.${(ipCounter >> 8) & 255}.${ipCounter++ & 255}.1`;
   constructor(private readonly baseUrl: string) {}
 
+  // The session cookie, for a spec that needs a raw fetch() (e.g. to read response headers).
+  get sessionCookie(): string {
+    return this.cookie;
+  }
+
   async request(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       method,

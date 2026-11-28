@@ -646,6 +646,18 @@ stored, browsers don't cache, **query string ignored** (pages are identical what
 that's why the 60 s comes from the origin header instead. A bot that passes the challenge still gets
 the cached page, and the per-IP rate limit still applies to it (challenge passage doesn't exempt it).
 
+Cache Rule **"Cache public API data (flood shield)"** (2026-11-28, so page changes stay fast during an
+attack): `wavehubx.com` GET/HEAD under `/api/` except `/api/uploads/*` → eligible for cache, edge TTL
+from the origin header, **bypass when there is none**, 5xx never stored, browsers respect the origin,
+**query string kept** (listing filters and pages differ by it). Only routes marked `@EdgeCache` in the
+backend send `Cache-Control: public, max-age=0, s-maxage=15|60, stale-while-revalidate, stale-if-error=3600`
+(`backend/src/common/edge-cache.ts`: listings browse, banners, `stats/*`, tournaments browse/leaderboard/
+ranking, coaches browse, coaching packages, translations, content pages; categories/games/platform
+timings+features at 60 s) — every other `/api` answer (anything per-user, errors) has no such header
+and is never stored. So the public lists come from Cloudflare (~20-40 ms instead of 120-315 ms from the
+origin, and no origin load), and if the server is down Cloudflare keeps serving the last good copy for
+an hour. Staff edits of those things show up within ~30 s.
+
 Never use "Under Attack" mode or Bot Fight Mode: both challenge BOG's server-to-server callbacks under
 `/api/`, so top-ups/subscriptions would stop being credited. Cloudflare's network-layer, SSL/TLS and HTTP
 DDoS managed rulesets are on by default (Security → DDoS protection); volumetric floods at the bare IP

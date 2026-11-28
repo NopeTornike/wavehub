@@ -27,6 +27,17 @@ harness so tests run the same middleware/pipes/filters as production).
   per-IP overrides applied to abusable authenticated writes (uploads, chat/DM/dispute/ticket
   messages, order/ticket/review/coach/withdrawal/subscription creation). Credential endpoints keep
   their own 5/min limits (`auth.controller.ts`).
+- `edge-cache.ts` — `@EdgeCache(EDGE_CACHE_SHORT | EDGE_CACHE_LONG)` (15 s / 60 s): on a **successful**
+  response only, sets `Cache-Control: public, max-age=0, s-maxage=N, stale-while-revalidate=N,
+  stale-if-error=3600`. Cloudflare's "Cache public API data" rule (`docs/DEPLOY.md`) stores an `/api`
+  GET only when this header is present, and then serves that copy to **every** visitor, cookie or not
+  (2026-11-28: keeps page changes fast during a flood; the public lists come from the edge). Put it
+  only on routes whose answer is the same for everyone — no guard, no `@CurrentUserId`, no `@Req`
+  (listing/coach detail read the request for view counts, so they're not marked). Browsers still
+  revalidate (`max-age=0`) but may show the previous copy for N s while they do. Marked today: listings
+  browse, banners, `stats/*` (not `me/wave-rank`), tournaments browse/leaderboard/ranking, coaches
+  browse, coaching packages, translations, `content/:slug`; LONG: categories, games, platform
+  timings/features. Covered by `hardening.e2e-spec.ts` ("edge cache headers").
 - `common.module.ts` — registers `HealthController` (imports `SettingsModule` for the maintenance
   flag).
 
