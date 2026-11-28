@@ -26202,3 +26202,7 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
   .site-footer-bottom { min-height: 0; gap: 14px; padding: 18px 16px 22px; }
   .site-footer-language-pill { margin-top: 0; }
 }
+@media (max-width: 620px) {
+  .site-footer-trust small { display: none; }
+  .site-footer-trust li { align-items: center; }
+}

@@ -1702,3 +1702,6 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
 - **Footer brand**: logo + tagline are one centred unit; trust points use icon tiles.
 - **Featured tournament** `.ft-stat` / `.ft-facts`: one card language (icon tiles, caps labels).
   Values like "25 ლარი / ადამიანზე" are staff-entered tournament text, not UI strings.
+- **Phone footer** (≤620px): the body already reserves 104px for the bottom nav, so the footer adds
+  no bottom padding of its own (it used to add 112px more). Logo/tagline/text share one left edge,
+  trust points are 2×2 titles only, link groups are two columns.
