@@ -379,6 +379,49 @@ export class WalletService {
     return manager ? run(manager) : this.dataSource.transaction(run);
   }
 
+  // Paid tournament entry (owner 2026-12-04): the captain pays the team's fee from their balance,
+  // always inside the tournament service's transaction (the team row and this debit commit together).
+  // The money is the platform's — no seller, no hold; the matching refund is below. `reference`
+  // carries the team id for reconciliation (unique per payment: a refunded team can pay again).
+  async debitForTournament(userId: string, teamId: string, amountWaveCoin: number, manager: EntityManager): Promise<WalletLedgerEntry> {
+    if (!(amountWaveCoin > 0)) throw new Error('amountWaveCoin must be positive');
+    const user = await manager.findOne(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+    if (user.wavecoinBalance < amountWaveCoin) throw new Error('INSUFFICIENT_BALANCE');
+    const balanceAfter = roundMoney(user.wavecoinBalance - amountWaveCoin);
+    await manager.update(User, userId, { wavecoinBalance: balanceAfter });
+    return manager.save(
+      manager.create(WalletLedgerEntry, {
+        userId,
+        orderId: null,
+        type: WalletLedgerType.TournamentEntry,
+        amountWaveCoin: -amountWaveCoin,
+        balanceAfter,
+        status: WalletLedgerStatus.Available,
+        reference: `tentry:${teamId}:${Date.now()}`,
+      }),
+    );
+  }
+
+  async refundTournamentEntry(userId: string, teamId: string, amountWaveCoin: number, manager: EntityManager): Promise<WalletLedgerEntry> {
+    if (!(amountWaveCoin > 0)) throw new Error('amountWaveCoin must be positive');
+    const user = await manager.findOne(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+    const balanceAfter = roundMoney(user.wavecoinBalance + amountWaveCoin);
+    await manager.update(User, userId, { wavecoinBalance: balanceAfter });
+    return manager.save(
+      manager.create(WalletLedgerEntry, {
+        userId,
+        orderId: null,
+        type: WalletLedgerType.TournamentRefund,
+        amountWaveCoin,
+        balanceAfter,
+        status: WalletLedgerStatus.Available,
+        reference: `trefund:${teamId}:${Date.now()}`,
+      }),
+    );
+  }
+
   // Reserves funds for a withdrawal request at the moment it's created — debits `wavecoinBalance`
   // immediately (same "debit now, not on admin approval" principle as `debitForOrder`), so a
   // seller can't request a withdrawal and then also spend the same coins on a purchase before an

@@ -9,7 +9,7 @@ import { RequireAdminRole } from '../admin/require-admin-role.decorator';
 import { CurrentAdminRole } from '../admin/current-admin-role.decorator';
 import { AdminAuditService } from '../admin/admin-audit.service';
 import { UPLOAD_THROTTLE } from '../common/throttle';
-import { REWARD_STAFF_ROLES, RewardsService, weekStartOf } from './rewards.service';
+import { REWARD_STAFF_ROLES, RewardsService } from './rewards.service';
 import { RewardDeliveredDto, RewardFinalizeDto, RewardPrizeDto, RewardSettingsDto, RewardTaskDto, RewardVisitDto } from './dto/reward.dto';
 
 // User Hub rewards (owner 2026-11-10). Player routes need a session; every staff mutation is audited.
@@ -125,15 +125,15 @@ export class RewardsController {
     return result;
   }
 
-  // Settles a finished week now instead of waiting for the hourly job (idempotent).
+  // Settles an ended leaderboard period now instead of waiting for the hourly job (idempotent).
   @Post('admin/rewards/finalize')
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard, AdminGuard)
   @RequireAdminRole(...REWARD_STAFF_ROLES)
   async finalize(@CurrentUserId() adminId: string, @CurrentAdminRole() adminRole: string, @Body() dto: RewardFinalizeDto) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dto.weekStart) || weekStartOf(dto.weekStart) !== dto.weekStart) throw new BadRequestException('weekStart must be a Monday (YYYY-MM-DD)');
-    const created = await this.rewards.finalizeWeek(dto.weekStart);
-    await this.audit.log({ adminId, adminRole, action: 'rewards.finalize', entityType: 'reward_win', entityId: dto.weekStart, metadata: { created } });
+    if (dto.periodStart !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dto.periodStart)) throw new BadRequestException('periodStart must be YYYY-MM-DD');
+    const created = dto.periodStart ? await this.rewards.finalizePeriod(dto.periodStart) : await this.rewards.finalizeEndedPeriods();
+    await this.audit.log({ adminId, adminRole, action: 'rewards.finalize', entityType: 'reward_win', entityId: dto.periodStart ?? 'ended', metadata: { created } });
     return { created };
   }
 }

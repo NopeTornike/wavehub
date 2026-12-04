@@ -766,23 +766,36 @@ export default function ListingDetail() {
               </>
             )}
             </div>
-            <div className="detail-secondary-actions">
-              <button id="wishlistButton" type="button" aria-pressed={saved} title="Add to wishlist" onClick={() => void toggleFavorite()}>
-                {saved ? 'რჩეულებშია ♥' : 'რჩეულებში დამატება'}
+            {/* Owner 2026-12-04: one button shape for every action (same height, radius, icon + label),
+                two per row; a lone last button spans the row (`.ld-actions`). */}
+            <div className="detail-secondary-actions ld-actions">
+              <button id="wishlistButton" type="button" className={`ld-action${saved ? ' is-on' : ''}`} aria-pressed={saved} title="Add to wishlist" onClick={() => void toggleFavorite()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+                </svg>
+                <span>{saved ? 'რჩეულებშია' : 'რჩეულებში დამატება'}</span>
               </button>
               {(me?.adminRole === AdminRole.SuperAdmin ||
                 (me?.adminRole === AdminRole.GameManager && !!listing.game && !!me.staffScopes?.marketplaceGameIds.includes(listing.game.id))) &&
                 !isOwnListing && (
-                <Link className="detail-admin-edit" href={`/admin/listings/${listing.id}`}>
-                  რედაქტირება (ადმინი)
+                <Link className="ld-action is-admin" href={`/admin/listings/${listing.id}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                    <path d="m13.5 6.5 4 4" />
+                  </svg>
+                  <span>რედაქტირება (ადმინი)</span>
                 </Link>
               )}
               {!isOwnListing && (
-                <button id="messageSellerButton" type="button" onClick={() => void messageSeller()}>
-                  გამყიდველთან მიწერა
+                <button id="messageSellerButton" type="button" className="ld-action" onClick={() => void messageSeller()}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" />
+                    <path d="M8.5 11h7M8.5 14h4" />
+                  </svg>
+                  <span>გამყიდველთან მიწერა</span>
                 </button>
               )}
-              {!isOwnListing && <ReportButton targetType="listing" targetId={listing.id} label="განცხადების დაჩივრება" />}
+              {!isOwnListing && <ReportButton className="ld-action is-report" targetType="listing" targetId={listing.id} label="განცხადების დაჩივრება" />}
             </div>
             <p className={`seller-status${status.kind ? ` ${status.kind}` : ''}`} id="buyStatus" aria-live="polite">
               {status.text}

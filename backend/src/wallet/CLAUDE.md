@@ -193,3 +193,14 @@ nothing to remove. Called only from `POST admin/users/:id/wallet-zero` (Super Ad
   - the listing's and the seller's cached counters were recomputed, and the seller's automatic
     First Order badge (from that order only) was removed.
 - Afterwards no account's balance differs from its ledger.
+
+## Tournament entry fees (2026-12-04)
+- `debitForTournament(userId, teamId, amount, manager)` — locks the user row, refuses a short balance
+  (`INSUFFICIENT_BALANCE`), writes a `tournament_entry` row (negative, `available`, reference
+  `tentry:<teamId>:<ms>`). `refundTournamentEntry(...)` writes the matching positive
+  `tournament_refund` row (`trefund:<teamId>:<ms>`). Both need the caller's transaction; the team's
+  `paymentStatus` row (locked by the caller) is what prevents a double charge / double refund.
+- WaveHub keeps the fee: like order fees there's no house account — the money is the net of these
+  two row types (`test/flows.ts#assertConserved`). Rules: `backend/src/tournaments/CLAUDE.md` →
+  "Paid entry".
+

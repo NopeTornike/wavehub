@@ -23,7 +23,7 @@ export const MAX_BANNER_VIDEO_BYTES = 20 * 1024 * 1024;
 const BANNER_VIDEO = FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_BANNER_VIDEO_BYTES } });
 // SPECIFICATION.md §5.13: banners are Content Management (Super Admin + Main Administrator);
 // promo codes are Marketing (Super Admin only — they create spendable balance).
-const CONTENT_ROLES = [AdminRole.MainAdministrator];
+export const CONTENT_ROLES = [AdminRole.MainAdministrator];
 
 @Controller()
 export class MarketingController {

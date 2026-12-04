@@ -33,6 +33,8 @@ export function notificationIcon(type: NotificationType): string {
     case NotificationType.WithdrawalStatusChanged:
     case NotificationType.WalletTopup:
     case NotificationType.WalletAdjusted:
+    case NotificationType.TournamentPaymentDue:
+    case NotificationType.TournamentEntryRefunded:
       return icon('wallet-notify')
     case NotificationType.OrderCompleted:
     case NotificationType.ListingApproved:
@@ -90,6 +92,8 @@ export function notificationKind(type: NotificationType): { kind: string; letter
     case NotificationType.WithdrawalStatusChanged:
     case NotificationType.WalletTopup:
     case NotificationType.WalletAdjusted:
+    case NotificationType.TournamentPaymentDue:
+    case NotificationType.TournamentEntryRefunded:
       return { kind: 'offer', letter: '₾' }
     case NotificationType.OrderPaid:
     case NotificationType.ReviewPosted:

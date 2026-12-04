@@ -21,7 +21,8 @@ import { RewardTaskDto } from './dto/reward.dto';
 
 // User Hub rewards (owner 2026-11-10, docs/design-mockups/round-6/02). See ./CLAUDE.md.
 //
-// Days run midnight-to-midnight Tbilisi time (UTC+4, no DST); weeks Monday–Sunday. A task's
+// Days run midnight-to-midnight Tbilisi time (UTC+4, no DST). The leaderboard runs per competition
+// period (`reward_periods`, owner 2026-12-04: a month long; weeks Monday–Sunday before that). A task's
 // progress is counted from real rows (orders, top-ups, follows, …) — never from what the client
 // says, except the page-visit / check-in log the pages write themselves. XP is credited when the
 // hub is opened (today and yesterday are checked, so finishing a task at 23:59 isn't lost), into a
@@ -54,6 +55,21 @@ export function dayStartUtc(day: string): Date {
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
+// Same day of the month `n` months later, clamped to that month's length (Jan 31 + 1 → Feb 28).
+export function addMonths(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+// The period after one ending on `endDay`: starts the next day and lasts one calendar month
+// (Jan 26 → Feb 25).
+export function nextPeriod(endDay: string): { start: string; end: string } {
+  const start = addDays(endDay, 1);
+  return { start, end: addDays(addMonths(start, 1), -1) };
+}
+export type RewardPeriodRange = { start: string; end: string };
 export function weekStartOf(day: string): string {
   const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
   return addDays(day, -weekday);
@@ -81,6 +97,7 @@ export function streakFrom(days: string[], today: string): { days: number; today
 export class RewardsService {
   private readonly logger = new Logger(RewardsService.name);
   private boardCache = new Map<string, { at: number; rows: RewardLeaderRow[] }>();
+  private periodCache: { today: string; at: number; range: RewardPeriodRange } | null = null;
 
   constructor(
     private readonly db: DataSource,
@@ -188,14 +205,15 @@ export class RewardsService {
     const now = Date.now();
     const today = tbilisiDay(now);
     const yesterday = addDays(today, -1);
-    const weekStart = weekStartOf(today);
     const enabled = await this.enabled();
+    const period = await this.currentPeriod(today);
     const resetsAt = dayStartUtc(addDays(today, 1)).toISOString();
-    const weekEndsAt = dayStartUtc(addDays(weekStart, 7)).toISOString();
+    const periodEndsAt = dayStartUtc(addDays(period.end, 1)).toISOString();
+    const periodFields = { periodStart: period.start, periodEnd: period.end, periodEndsAt, weekStart: period.start, weekEndsAt: periodEndsAt };
     if (!enabled) {
       return {
-        enabled: false, today, resetsAt, weekStart, weekEndsAt,
-        xp: { total: 0, week: 0, ...levelFor(0) }, streak: { days: 0, todayDone: false, position: 0, bonusXp: 0 },
+        enabled: false, today, resetsAt, ...periodFields,
+        xp: { total: 0, week: 0, period: 0, ...levelFor(0) }, streak: { days: 0, todayDone: false, position: 0, bonusXp: 0 },
         daily: [], achievements: [], leaderboard: [], me: { place: null, xp: 0 }, prizes: [], wins: [], justEarned: [],
       };
     }
@@ -271,19 +289,20 @@ export class RewardsService {
     };
 
     const [totals] = await this.db.query(
-      `SELECT COALESCE(sum("xp"), 0)::int AS total, COALESCE(sum("xp") FILTER (WHERE "createdAt" >= $2), 0)::int AS week FROM "reward_xp" WHERE "userId" = $1`,
-      [userId, dayStartUtc(weekStart)],
+      `SELECT COALESCE(sum("xp"), 0)::int AS total,
+         COALESCE(sum("xp") FILTER (WHERE "createdAt" >= $2 AND "createdAt" < $3), 0)::int AS period
+       FROM "reward_xp" WHERE "userId" = $1`,
+      [userId, dayStartUtc(period.start), dayStartUtc(addDays(period.end, 1))],
     );
-    const leaderboard = await this.leaderboard(weekStart);
-    const me = await this.myPlace(userId, weekStart, Number(totals.week));
+    const leaderboard = await this.leaderboard(period);
+    const me = await this.myPlace(userId, period, Number(totals.period));
 
     return {
       enabled: true,
       today,
       resetsAt,
-      weekStart,
-      weekEndsAt,
-      xp: { total: Number(totals.total), week: Number(totals.week), ...levelFor(Number(totals.total)) },
+      ...periodFields,
+      xp: { total: Number(totals.total), week: Number(totals.period), period: Number(totals.period), ...levelFor(Number(totals.total)) },
       streak: { days: streak.days, todayDone: streak.todayDone, position, bonusXp },
       daily: dailyTasks.map((t) => view(t, todayCounts)),
       achievements: onceTasks.map((t) => view(t, allCounts)),
@@ -295,17 +314,59 @@ export class RewardsService {
     };
   }
 
-  // Weekly XP top 10 — active, non-staff accounts only (staff can't win their own prizes).
-  async leaderboard(weekStart: string): Promise<RewardLeaderRow[]> {
-    const hit = this.boardCache.get(weekStart);
+  // --- Competition periods (owner 2026-12-04) ----------------------------------------------
+
+  // The period `today` falls in. Rows are opened lazily: once the latest one has ended, the next
+  // (one calendar month) is inserted — ON CONFLICT keeps parallel requests / instances safe.
+  async currentPeriod(today = tbilisiDay(Date.now())): Promise<RewardPeriodRange> {
+    if (this.periodCache && this.periodCache.today === today && Date.now() - this.periodCache.at < LEADERBOARD_TTL_MS) return this.periodCache.range;
+    let latest = await this.latestPeriod();
+    if (!latest) {
+      const start = weekStartOf(today);
+      await this.db.query(`INSERT INTO "reward_periods" ("startDay", "endDay") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [start, addDays(addMonths(start, 1), -1)]);
+      latest = (await this.latestPeriod())!;
+    }
+    for (let guard = 0; latest.end < today && guard < 120; guard += 1) {
+      const next = nextPeriod(latest.end);
+      await this.db.query(`INSERT INTO "reward_periods" ("startDay", "endDay") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [next.start, next.end]);
+      latest = (await this.latestPeriod())!;
+    }
+    this.periodCache = { today, at: Date.now(), range: latest };
+    return latest;
+  }
+
+  private async latestPeriod(): Promise<RewardPeriodRange | null> {
+    const [row] = await this.db.query(
+      `SELECT to_char("startDay", 'YYYY-MM-DD') AS start, to_char("endDay", 'YYYY-MM-DD') AS "end" FROM "reward_periods" ORDER BY "startDay" DESC LIMIT 1`,
+    );
+    return row ? { start: row.start, end: row.end } : null;
+  }
+
+  // Staff move the running competition's last day (today or later).
+  async setPeriodEnd(endDay: string): Promise<RewardPeriodRange> {
+    const today = tbilisiDay(Date.now());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDay) || Number.isNaN(Date.parse(`${endDay}T00:00:00Z`))) throw new BadRequestException('The end date must be YYYY-MM-DD');
+    const current = await this.currentPeriod(today);
+    if (endDay < today || endDay < current.start) throw new BadRequestException('The end date cannot be in the past');
+    if (endDay > addMonths(current.start, 24)) throw new BadRequestException('The period can be at most 2 years long');
+    await this.db.query(`UPDATE "reward_periods" SET "endDay" = $2 WHERE "startDay" = $1`, [current.start, endDay]);
+    this.periodCache = null;
+    this.boardCache.clear();
+    return this.currentPeriod(today);
+  }
+
+  // XP top 10 of a competition — active, non-staff accounts only (staff can't win their own prizes).
+  async leaderboard(period: RewardPeriodRange): Promise<RewardLeaderRow[]> {
+    const key = `${period.start}:${period.end}`;
+    const hit = this.boardCache.get(key);
     if (hit && Date.now() - hit.at < LEADERBOARD_TTL_MS) return hit.rows;
     // userId stays server-side.
-    const rows = (await this.weekRanking(weekStart, LEADERBOARD_SIZE)).map(({ userId, ...row }) => (void userId, row));
-    this.boardCache.set(weekStart, { at: Date.now(), rows });
+    const rows = (await this.periodRanking(period, LEADERBOARD_SIZE)).map(({ userId, ...row }) => (void userId, row));
+    this.boardCache.set(key, { at: Date.now(), rows });
     return rows;
   }
 
-  private async weekRanking(weekStart: string, limit: number): Promise<Array<RewardLeaderRow & { userId: string }>> {
+  private async periodRanking(period: RewardPeriodRange, limit: number): Promise<Array<RewardLeaderRow & { userId: string }>> {
     const rows: Array<{ userId: string; username: string; firstName: string | null; lastName: string | null; avatarUrl: string | null; verified: boolean; xp: number }> = await this.db.query(
       `SELECT x."userId", u."username", u."firstName", u."lastName", u."avatarUrl", sum(x."xp")::int AS xp,
          EXISTS (SELECT 1 FROM "user_badges" b WHERE b."userId" = u."id" AND b."badgeKey" = 'verified') AS verified
@@ -315,7 +376,7 @@ export class RewardsService {
        HAVING sum(x."xp") > 0
        ORDER BY xp DESC, max(x."createdAt") ASC
        LIMIT $3`,
-      [dayStartUtc(weekStart), dayStartUtc(addDays(weekStart, 7)), limit],
+      [dayStartUtc(period.start), dayStartUtc(addDays(period.end, 1)), limit],
     );
     return rows.map((r, i) => ({
       place: i + 1,
@@ -329,7 +390,7 @@ export class RewardsService {
     }));
   }
 
-  private async myPlace(userId: string, weekStart: string, xp: number): Promise<{ place: number | null; xp: number }> {
+  private async myPlace(userId: string, period: RewardPeriodRange, xp: number): Promise<{ place: number | null; xp: number }> {
     if (xp <= 0) return { place: null, xp: 0 };
     const [row] = await this.db.query(
       `SELECT count(*)::int AS ahead FROM (
@@ -337,7 +398,7 @@ export class RewardsService {
          WHERE x."createdAt" >= $1 AND x."createdAt" < $2 AND x."userId" <> $3
          GROUP BY x."userId" HAVING sum(x."xp") > $4
        ) s`,
-      [dayStartUtc(weekStart), dayStartUtc(addDays(weekStart, 7)), userId, xp],
+      [dayStartUtc(period.start), dayStartUtc(addDays(period.end, 1)), userId, xp],
     );
     const [staff] = await this.db.query(`SELECT ("adminRole" IS NOT NULL OR "status" <> 'active') AS out FROM "users" WHERE "id" = $1`, [userId]);
     return { place: staff?.out ? null : Number(row.ahead) + 1, xp };
@@ -354,6 +415,7 @@ export class RewardsService {
     return {
       id: r.id as string,
       weekStart: r.weekStart as string,
+      periodEnd: (r.periodEnd as string | null) ?? addDays(r.weekStart as string, 6),
       place: Number(r.place),
       xp: Number(r.xp),
       prize: { place: Number(r.place), title: r.prizeTitle as string, description: (r.prizeDescription as string | null) ?? null, imageUrl: (r.prizeImageUrl as string | null) ?? null },
@@ -364,7 +426,9 @@ export class RewardsService {
 
   private async myWins(userId: string): Promise<RewardWinView[]> {
     const rows = await this.db.query(
-      `SELECT w.*, to_char(w."weekStart", 'YYYY-MM-DD') AS "weekStart" FROM "reward_wins" w WHERE w."userId" = $1 ORDER BY w."weekStart" DESC LIMIT 12`,
+      `SELECT w.*, to_char(w."weekStart", 'YYYY-MM-DD') AS "weekStart", to_char(p."endDay", 'YYYY-MM-DD') AS "periodEnd"
+       FROM "reward_wins" w LEFT JOIN "reward_periods" p ON p."startDay" = w."weekStart"
+       WHERE w."userId" = $1 ORDER BY w."weekStart" DESC LIMIT 12`,
       [userId],
     );
     return rows.map((r: Record<string, unknown>) => this.winView(r));
@@ -372,34 +436,58 @@ export class RewardsService {
 
   // The winner opens their prize box (the animation is client-side); only the winner can.
   async openWin(userId: string, winId: string): Promise<RewardWinView> {
-    const [row] = await this.db.query(`SELECT *, to_char("weekStart", 'YYYY-MM-DD') AS "weekStart" FROM "reward_wins" WHERE "id" = $1`, [winId]);
+    const one = `SELECT w.*, to_char(w."weekStart", 'YYYY-MM-DD') AS "weekStart", to_char(p."endDay", 'YYYY-MM-DD') AS "periodEnd"
+      FROM "reward_wins" w LEFT JOIN "reward_periods" p ON p."startDay" = w."weekStart" WHERE w."id" = $1`;
+    const [row] = await this.db.query(one, [winId]);
     if (!row || row.userId !== userId) throw new NotFoundException('Prize not found');
     await this.db.query(`UPDATE "reward_wins" SET "openedAt" = COALESCE("openedAt", now()) WHERE "id" = $1`, [winId]);
-    const [fresh] = await this.db.query(`SELECT *, to_char("weekStart", 'YYYY-MM-DD') AS "weekStart" FROM "reward_wins" WHERE "id" = $1`, [winId]);
+    const [fresh] = await this.db.query(one, [winId]);
     return this.winView(fresh);
   }
 
-  // --- Weekly prizes -------------------------------------------------------------------------
+  // --- Period prizes -------------------------------------------------------------------------
 
-  // Hourly: once a week has ended, its top 3 get that week's prizes (snapshotted). The unique
-  // (weekStart, place) makes this safe to run on several instances or twice.
+  // Hourly: once a competition period has ended, its top 3 get the prizes (snapshotted) and the next
+  // period opens. The unique (weekStart = period start, place) makes this safe to run on several
+  // instances or twice; `finalizedAt` keeps the job from re-reading old periods.
   @Cron('7 * * * *')
-  async finalizeLastWeek(): Promise<number> {
+  async finalizeEndedPeriods(): Promise<number> {
     try {
       if (!(await this.enabled())) return 0;
-      const lastWeek = addDays(weekStartOf(tbilisiDay(Date.now())), -7);
-      return await this.finalizeWeek(lastWeek);
+      const today = tbilisiDay(Date.now());
+      await this.currentPeriod(today);
+      const ended: Array<{ start: string }> = await this.db.query(
+        `SELECT to_char("startDay", 'YYYY-MM-DD') AS start FROM "reward_periods" WHERE "endDay" < $1::date AND "finalizedAt" IS NULL ORDER BY "startDay"`,
+        [today],
+      );
+      let created = 0;
+      for (const p of ended) created += await this.finalizePeriod(p.start);
+      return created;
     } catch (err) {
-      this.logger.error('Weekly reward finalization failed', err as Error);
+      this.logger.error('Reward period finalization failed', err as Error);
       return 0;
     }
   }
 
-  async finalizeWeek(weekStart: string): Promise<number> {
-    if (dayStartUtc(addDays(weekStart, 7)).getTime() > Date.now()) throw new BadRequestException('That week has not ended yet');
+  // Settles one ended period (by its first day). Idempotent.
+  async finalizePeriod(startDay: string): Promise<number> {
+    const [row] = await this.db.query(
+      `SELECT to_char("startDay", 'YYYY-MM-DD') AS start, to_char("endDay", 'YYYY-MM-DD') AS "end" FROM "reward_periods" WHERE "startDay" = $1::date`,
+      [startDay],
+    );
+    if (!row) throw new NotFoundException('No leaderboard period starts on that day');
+    const period: RewardPeriodRange = { start: row.start, end: row.end };
+    if (dayStartUtc(addDays(period.end, 1)).getTime() > Date.now()) throw new BadRequestException('That period has not ended yet');
+    const created = await this.awardPrizes(period);
+    await this.db.query(`UPDATE "reward_periods" SET "finalizedAt" = COALESCE("finalizedAt", now()) WHERE "startDay" = $1::date`, [period.start]);
+    return created;
+  }
+
+  private async awardPrizes(period: RewardPeriodRange): Promise<number> {
+    const weekStart = period.start;
     const prizes = await this.prizes();
     if (prizes.length === 0) return 0;
-    const top = await this.weekRanking(weekStart, 3);
+    const top = await this.periodRanking(period, 3);
     let created = 0;
     for (const prize of prizes) {
       const winner = top.find((r) => r.place === prize.place);
@@ -414,13 +502,13 @@ export class RewardsService {
       await this.notifications?.tryEmit(
         winner.userId,
         NotificationType.RewardWeeklyPrize,
-        `🎁 კვირის Top ${prize.place}! გახსენი პრიზის ყუთი`,
+        `🎁 Leaderboard-ის Top ${prize.place}! გახსენი პრიზის ყუთი`,
         `${winner.xp.toLocaleString('en-US')} XP-ით ${prize.place} ადგილი დაიკავე. პრიზი: ${prize.title}.`,
         { link: '/hub#rewards' },
       );
       await this.notifications?.notifyStaff(
         REWARD_STAFF_ROLES,
-        'კვირის პრიზის გამარჯვებული',
+        'Leaderboard-ის პრიზის გამარჯვებული',
         `@${winner.username} — ${prize.place} ადგილი (${prize.title}). გადაეცით პრიზი და მონიშნეთ „გადაცემულია“.`,
         '/admin/rewards#winners',
         `reward_win:${weekStart}:${prize.place}`,
@@ -437,9 +525,11 @@ export class RewardsService {
        FROM "reward_tasks" t ORDER BY t."period" ASC, t."sortOrder" ASC, t."createdAt" ASC`,
     );
     const winners = await this.db.query(
-      `SELECT w.*, to_char(w."weekStart", 'YYYY-MM-DD') AS "weekStart", u."username", u."firstName", u."lastName"
-       FROM "reward_wins" w JOIN "users" u ON u."id" = w."userId" ORDER BY w."weekStart" DESC, w."place" ASC LIMIT 60`,
+      `SELECT w.*, to_char(w."weekStart", 'YYYY-MM-DD') AS "weekStart", to_char(p."endDay", 'YYYY-MM-DD') AS "periodEnd", u."username", u."firstName", u."lastName"
+       FROM "reward_wins" w JOIN "users" u ON u."id" = w."userId" LEFT JOIN "reward_periods" p ON p."startDay" = w."weekStart"
+       ORDER BY w."weekStart" DESC, w."place" ASC LIMIT 60`,
     );
+    const period = await this.currentPeriod();
     return {
       tasks: tasks.map(
         (t): AdminRewardTask => ({
@@ -453,7 +543,8 @@ export class RewardsService {
       winners: winners.map(
         (w: Record<string, unknown>): AdminRewardWinner => ({ ...this.winView(w), username: w.username as string, firstName: (w.firstName as string) ?? '', lastName: (w.lastName as string) ?? '' }),
       ),
-      leaderboard: await this.leaderboard(weekStartOf(tbilisiDay(Date.now()))),
+      leaderboard: await this.leaderboard(period),
+      period: { ...period, endsAt: dayStartUtc(addDays(period.end, 1)).toISOString() },
     };
   }
 
@@ -506,7 +597,8 @@ export class RewardsService {
     return this.prizes();
   }
 
-  async saveSettings(patch: { streakBonusXp?: number; enabled?: boolean }): Promise<{ ok: true }> {
+  async saveSettings(patch: { streakBonusXp?: number; enabled?: boolean; periodEnd?: string }): Promise<{ ok: true }> {
+    if (patch.periodEnd !== undefined) await this.setPeriodEnd(patch.periodEnd);
     if (patch.streakBonusXp !== undefined) await this.db.query(`UPDATE "platform_settings" SET "rewardStreakBonusXp" = $1`, [patch.streakBonusXp]);
     if (patch.enabled !== undefined) await this.settings.setFeatures({ rewardsHub: patch.enabled });
     return { ok: true };

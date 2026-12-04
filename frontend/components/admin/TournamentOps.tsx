@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { AdminTournamentMatch, MatchRoomSide, MatchTeamStats, PublicTournamentMatch, PublicTournamentSummary, PublicTournamentTeam } from '@wavehub/shared-types'
-import { TournamentMatchStage, TournamentMatchStatus, TournamentTeamStatus } from '@wavehub/shared-types'
+import { TournamentMatchStage, TournamentMatchStatus, TournamentPaymentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
 import { api, errorMessage, type TournamentMatchInput } from '../../lib/api'
 import { MATCH_STATUS_LABEL, STAGE_LABEL } from '../../lib/tournaments'
+import { gel } from '../../lib/money'
 import { BrPanel, BrResultsEditor, TeamGroupSelect } from './BattleRoyaleOps'
 
 // Staff side of tournament teams and matches (backend admin/tournaments/:id/teams|matches): verify
@@ -13,6 +14,14 @@ import { BrPanel, BrResultsEditor, TeamGroupSelect } from './BattleRoyaleOps'
 // @username links the player's WaveHub account, so the match page shows their profile photo
 // (owner 2026-10-24); the team's players are offered as chips that insert that line.
 // The in-game name is taken from the team roster when the account is on it.
+
+// Paid entry (owner 2026-12-04): what each team did with the entry fee.
+const PAYMENT_LABEL: Record<TournamentPaymentStatus, [string, string]> = {
+  [TournamentPaymentStatus.NotRequired]: ['', ''],
+  [TournamentPaymentStatus.Unpaid]: ['გადაუხდელი', 'unpaid'],
+  [TournamentPaymentStatus.Paid]: ['გადახდილი', 'paid'],
+  [TournamentPaymentStatus.Refunded]: ['დაბრუნებული', 'refunded'],
+}
 
 const TEAM_STATUS_LABEL: Record<TournamentTeamStatus, string> = {
   [TournamentTeamStatus.Pending]: 'მოლოდინში',
@@ -432,7 +441,8 @@ export default function TournamentOps({ tournament, onChanged }: { tournament: P
     }
   }
 
-  const pending = teams.filter((t) => t.status === TournamentTeamStatus.Pending)
+  // A team that hasn't paid its entry fee can't be verified (the API refuses it).
+  const pending = teams.filter((t) => t.status === TournamentTeamStatus.Pending && t.paymentStatus !== TournamentPaymentStatus.Unpaid)
   const verifyAll = async () => {
     if (!window.confirm(`დავადასტუროთ ${pending.length} გუნდი?`)) return
     setBusy(true)
@@ -494,6 +504,12 @@ export default function TournamentOps({ tournament, onChanged }: { tournament: P
                   {team.name}
                   {team.tag ? ` [${team.tag}]` : ''} — {TEAM_STATUS_LABEL[team.status]}
                   {br && team.groupName ? ` · ჯგუფი ${team.groupName}` : ''}
+                  {team.paymentStatus && PAYMENT_LABEL[team.paymentStatus][0] && (
+                    <span className={`to-pay to-pay-${PAYMENT_LABEL[team.paymentStatus][1]}`}>
+                      {PAYMENT_LABEL[team.paymentStatus][0]}
+                      {team.paymentStatus === TournamentPaymentStatus.Paid && team.entryFeePaid ? ` · ${gel(team.entryFeePaid)} GEL` : ''}
+                    </span>
+                  )}
                 </strong>
                 <span className="note" style={{ margin: 0 }}>
                   კაპიტანი @{team.captainUsername}
@@ -522,7 +538,7 @@ export default function TournamentOps({ tournament, onChanged }: { tournament: P
               <div className="admin-row-actions">
                 {br && team.status !== TournamentTeamStatus.Rejected && <TeamGroupSelect tournamentId={tournament.id} team={team} onSaved={load} />}
                 {team.status !== TournamentTeamStatus.Verified && (
-                  <button type="button" className="button" disabled={busy} onClick={() => void setTeamStatus(team, TournamentTeamStatus.Verified)}>
+                  <button type="button" className="button" disabled={busy || team.paymentStatus === TournamentPaymentStatus.Unpaid} title={team.paymentStatus === TournamentPaymentStatus.Unpaid ? 'საფასური გადაუხდელია' : undefined} onClick={() => void setTeamStatus(team, TournamentTeamStatus.Verified)}>
                     დადასტურება
                   </button>
                 )}

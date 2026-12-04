@@ -1,6 +1,7 @@
+import { moneyTransformer } from '../wallet/money';
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { TournamentStatus } from '@wavehub/shared-types';
-import type { TournamentFormat, TournamentPrizes } from '@wavehub/shared-types';
+import type { TournamentFeePer, TournamentFormat, TournamentPrizes } from '@wavehub/shared-types';
 import { Game } from '../listings/game.entity';
 
 // Admin-managed tournaments — teams register, staff verify teams and record matches/results (see
@@ -77,6 +78,14 @@ export class Tournament {
 
   @Column({ type: 'integer', default: 4 })
   semifinalAdvance: number;
+
+  // Entry fee in GEL charged from the captain's balance (owner 2026-12-04); 0 = free.
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: moneyTransformer })
+  entryFeeGel: number;
+
+  // 'player' = fee × teamSize, 'team' = one flat fee (shared-types tournamentEntryTotal).
+  @Column({ type: 'varchar', length: 10, default: 'player' })
+  entryFeePer: TournamentFeePer;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

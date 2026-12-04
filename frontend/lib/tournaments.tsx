@@ -1,10 +1,24 @@
 import type { ReactNode } from 'react'
 import type { PublicTournamentMatch, PublicTournamentSummary, TournamentTeamRef } from '@wavehub/shared-types'
-import { TournamentMatchStage, TournamentMatchStatus, TournamentStatus } from '@wavehub/shared-types'
+import { TournamentMatchStage, TournamentMatchStatus, TournamentStatus, tournamentEntryTotal } from '@wavehub/shared-types'
+import { gel } from './money'
 import { gameCover } from './games'
 import { kaDate, kaDateTime } from './dates'
 
 // Shared pieces of the tournament pages (docs/design-mockups 01–03, 07, 08, 10, 11, 13).
+
+// Paid entry (owner 2026-12-04): the charged fee is `entryFeeGel` (per player or per team); the
+// staff text in details.entryFee is shown only while no amount is set.
+export function entryFeeText(t: Pick<PublicTournamentSummary, 'entryFeeGel' | 'entryFeePer' | 'details'>): string {
+  const fee = Number(t.entryFeeGel) || 0
+  if (fee > 0) return t.entryFeePer === 'team' ? `${gel(fee)} GEL / გუნდი` : `${gel(fee)} GEL / მოთამაშე`
+  return t.details?.entryFee || 'უფასო'
+}
+
+// What the captain pays for the whole team (fee × players, or the flat team fee).
+export function entryTotal(t: Pick<PublicTournamentSummary, 'entryFeeGel' | 'entryFeePer' | 'teamSize'>): number {
+  return tournamentEntryTotal(t)
+}
 
 export const TOURNAMENT_BADGE: Record<TournamentStatus, [label: string, tone: string]> = {
   [TournamentStatus.Draft]: ['დრაფტი', 'completed'], // never public; admin views only

@@ -100,11 +100,8 @@ through the real admin UI during verification, not seeded.
   `@Unique(['tournamentId','userId'])` constraint) to turn a race-condition duplicate into a clean
   `ForbiddenException('You are already registered for this tournament')` instead of a raw 500 —
   same pattern as `ReviewsService`'s duplicate-review guard.
-- **Entry is always free.** There's no WaveCoin charge on `register()` — the frontend's detail page
-  hardcodes "ENTRY FEE: FREE" rather than reading it from anywhere, matching this version's scope
-  (no prize-payout money movement either, see Purpose above). If paid tournament entry ever becomes
-  a real requirement, it needs a `WalletService` debit call here, an entry-fee column, and a
-  refund-on-tournament-cancellation path — none of which exist yet.
+- **Entry can be paid (since 2026-12-04)** — see "Paid entry" at the end of this file. (It used to
+  be always free.)
 - `prize` is plain free text, not a WaveCoin amount — don't try to parse or sum it, and don't
   connect it to `WalletService` (see above).
 
@@ -383,3 +380,41 @@ A tournament is paid when `isPaidTournament(details)` (shared-types: entry fee n
 through) need `ageConsent` + `rulesConsent` (400), every player's account DOB must show 18+
 (`assertAdultPlayers`, 403 naming the players), and each player gets `tournament_age` +
 `tournament_rules` consent rows with the tournament id. Free tournaments are unchanged.
+
+## Paid entry (owner 2026-12-04)
+"On tournament registration the payment isn't taken — whoever registers should pay, then register
+… who already registered: ask for payment on login, and keep them pending while they haven't paid."
+- **Fee**: `tournaments.entryFeeGel` (numeric 10,2, 0 = free) and `entryFeePer` (`player` | `team`).
+  The captain pays `tournamentEntryTotal(t)` (shared-types): fee × `teamSize`, or the flat team fee.
+  Staff set it in Admin → Tournaments; `details.entryFee` stays display text only (the UI shows the
+  numeric fee via `entryFeeText` when one is set). Migration `1784403000000-TournamentEntryFees`
+  copied the number out of the old `details.entryFee` text ("25 ლარი / ადამიანზე" → 25 per player;
+  "გუნდ…" / "team" → per team).
+- **Registration charges in the same transaction** (`registerLocked`): tournament row lock →
+  `WalletService.lockAccount(registrant)` before any insert (lock order, `wallet/CLAUDE.md`) →
+  team + rows → `debitForTournament` (ledger `tournament_entry`, negative, `tentry:<teamId>:<ms>`)
+  → team `paymentStatus = paid`, `entryFeePaid`, `paidAt`. Short balance → 403 `Insufficient
+  WaveCoin balance for the entry fee`, nothing is kept. Team Finder's registration goes through
+  `registerTeam`, so it is charged too. `requirePaidConsents` now uses `tournamentIsPaid(t)` (numeric
+  fee or the old text).
+- **Team payment status** (`tournament_teams.paymentStatus`): `not_required` | `unpaid` | `paid` |
+  `refunded`, plus `entryFeePaid`, `paidAt` and `verifyOnPayment` (pending only for the money — a
+  solo team, or a squad staff had already verified; paying verifies it again).
+- **Teams that owe** (`unpaid`): the migration marked every non-rejected team of a paid draft /
+  upcoming / open tournament unpaid and moved verified ones to pending (`verifyOnPayment`). Setting
+  or changing a fee later does the same (`syncPaymentStatuses`, notifies captains with
+  `tournament_payment_due`); removing it returns them to `not_required` (and verified when
+  `verifyOnPayment`). The fee can't change once any team has paid (409).
+- **Paying later**: `POST tournaments/:id/teams/mine/pay` (captain, verified email; tournament open
+  or upcoming) debits the current total; `verifyOnPayment` teams become verified (players notified),
+  other squads stay pending and staff get a "team paid" task. `GET me/tournament-payments` lists the
+  caller's unpaid teams (`TournamentPaymentDue[]`) — the frontend's after-login reminder.
+- **Staff**: verifying an unpaid team is 409 `This team has not paid the entry fee yet`; "verify all"
+  skips unpaid teams. Rejecting a paid team refunds exactly `entryFeePaid` to the captain
+  (`refundTournamentEntry`, ledger `tournament_refund`) → `refunded`; bringing a refunded team back
+  makes it `unpaid` again.
+- **Refunds**: also on the captain's withdraw (before the team is deleted) and on tournament delete
+  (every paid team, before the cascade). Captains get `tournament_entry_refunded`. A tournament that
+  just runs to completion keeps the fees (no prize money moves through the system).
+- Tests: `tournaments.service.spec.ts` ("entry fee", paid register), `test/tournament-entry-fees.e2e-spec.ts`;
+  `test/flows.ts#assertConserved` counts `tournament_entry` + `tournament_refund` rows.

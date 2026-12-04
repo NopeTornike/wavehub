@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { PublicGame, PublicTournamentSummary, TournamentFormat, TournamentPrizes } from '@wavehub/shared-types'
-import { TOURNAMENT_DETAIL_KEYS, TournamentStatus } from '@wavehub/shared-types'
+import type { PublicGame, PublicTournamentSummary, TournamentFeePer, TournamentFormat, TournamentPrizes } from '@wavehub/shared-types'
+import { TOURNAMENT_DETAIL_KEYS, tournamentEntryTotal, TournamentStatus } from '@wavehub/shared-types'
 import AdminLayout from '../../components/AdminLayout'
 import TournamentOps from '../../components/admin/TournamentOps'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { gel } from '../../lib/money'
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
   [TournamentStatus.Draft]: 'დრაფტი (დამალული)',
@@ -35,6 +36,9 @@ const emptyForm = {
   format: '' as '' | TournamentFormat,
   groupAdvance: 2,
   semifinalAdvance: 4,
+  // Paid entry (owner 2026-12-04): GEL charged from the registrant's balance; 0 = free.
+  entryFeeGel: 0,
+  entryFeePer: 'player' as TournamentFeePer,
   // Prize breakdown as editable text: one place per line "1st Place | 500 GEL | Gaming Gear, Hotel Stay".
   prizePlaces: '',
   specialRewards: '',
@@ -93,6 +97,7 @@ function validate(form: TournamentForm): string {
   if (!Number.isInteger(form.maxPlayers) || form.maxPlayers < 2) return 'მოთამაშეების მაქსიმუმი უნდა იყოს მთელი რიცხვი, მინიმუმ 2.'
   if (!Number.isInteger(form.teamSize) || form.teamSize < 1 || form.teamSize > 10) return 'გუნდის ზომა: 1–10.'
   if (form.maxPlayers < form.teamSize) return 'მოთამაშეების მაქსიმუმი გუნდის ზომაზე ნაკლები ვერ იქნება.'
+  if (!(form.entryFeeGel >= 0 && form.entryFeeGel <= 10000) || Math.round(form.entryFeeGel * 100) !== form.entryFeeGel * 100) return 'მონაწილეობის საფასური: 0–10000 GEL, მაქსიმუმ 2 ათწილადი.'
   return ''
 }
 
@@ -157,6 +162,22 @@ function TournamentFields({
           გუნდის ზომა <small>1 = სოლო; გუნდები ვერ შეიცვლება რეგისტრაციის შემდეგ</small>
           <input id={`${idPrefix}-team`} type="number" min={1} max={10} step={1} value={form.teamSize} onChange={(e) => onChange({ ...form, teamSize: Number(e.target.value) })} required />
         </label>
+      </div>
+      <div className="stack-form-grid">
+        <label className="field" htmlFor={`${idPrefix}-fee`}>
+          მონაწილეობის საფასური (GEL) <small>0 = უფასო; ჩამოიჭრება რეგისტრაციისას ბალანსიდან. ვერ შეიცვლება, როცა ერთი გუნდი მაინც გადაიხდის</small>
+          <input id={`${idPrefix}-fee`} type="number" min={0} max={10000} step={0.01} value={form.entryFeeGel} onChange={(e) => onChange({ ...form, entryFeeGel: Number(e.target.value) })} required />
+        </label>
+        <label className="field" htmlFor={`${idPrefix}-feeper`}>
+          საფასური ითვლება
+          <select id={`${idPrefix}-feeper`} value={form.entryFeePer} onChange={(e) => onChange({ ...form, entryFeePer: e.target.value as TournamentFeePer })}>
+            <option value="player">თითო მოთამაშეზე (× გუნდის ზომა)</option>
+            <option value="team">მთელ გუნდზე ერთად</option>
+          </select>
+        </label>
+        <p className="field note" style={{ alignSelf: 'end', margin: 0 }}>
+          კაპიტანი გადაიხდის: <b>{gel(tournamentEntryTotal(form))} GEL</b>
+        </p>
       </div>
       <div className="stack-form-grid">
         <label className="field" htmlFor={`${idPrefix}-ppw`}>
@@ -311,6 +332,8 @@ export default function AdminTournaments() {
         ...(form.format ? { format: form.format } : {}),
         groupAdvance: form.groupAdvance,
         semifinalAdvance: form.semifinalAdvance,
+        entryFeeGel: form.entryFeeGel,
+        entryFeePer: form.entryFeePer,
         prizes: prizesFromForm(form),
       })
       setForm(emptyForm)
@@ -342,6 +365,8 @@ export default function AdminTournaments() {
       format: t.format,
       groupAdvance: t.groupAdvance,
       semifinalAdvance: t.semifinalAdvance,
+      entryFeeGel: t.entryFeeGel ?? 0,
+      entryFeePer: t.entryFeePer ?? 'player',
       ...prizesToForm(t.prizes),
     })
   }
@@ -374,6 +399,8 @@ export default function AdminTournaments() {
         ...(editForm.format ? { format: editForm.format } : {}),
         groupAdvance: editForm.groupAdvance,
         semifinalAdvance: editForm.semifinalAdvance,
+        entryFeeGel: editForm.entryFeeGel,
+        entryFeePer: editForm.entryFeePer,
         prizes: prizesFromForm(editForm),
       })
       setEditingId(null)

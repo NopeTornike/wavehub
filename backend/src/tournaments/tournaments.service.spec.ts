@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { TournamentMatchStage, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types';
+import { tournamentEntryTotal, TournamentMatchStage, TournamentPaymentStatus, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types';
+import { TournamentTeam } from './tournament-team.entity';
 import { TournamentsService } from './tournaments.service';
 import { Tournament } from './tournament.entity';
 import { TournamentRegistration } from './tournament-registration.entity';
@@ -32,7 +33,7 @@ describe('TournamentsService', () => {
     };
   }
 
-  function build(opts: { tournament?: any; players?: number; teams?: number; registeredUserIds?: string[]; teamRows?: any[]; takenRows?: any[] } = {}) {
+  function build(opts: { tournament?: any; players?: number; teams?: number; registeredUserIds?: string[]; teamRows?: any[]; takenRows?: any[]; balance?: number } = {}) {
     const tournamentRow = opts.tournament === null ? null : opts.tournament ?? fakeTournament();
     const registered = new Set(opts.registeredUserIds ?? []);
     const saved: any[] = [];
@@ -52,14 +53,16 @@ describe('TournamentsService', () => {
     };
     const manager: any = {
       query: jest.fn(async () => [countsRow]),
-      getRepository: jest.fn(() => ({ createQueryBuilder: () => qb })),
+      getRepository: jest.fn(() => ({ createQueryBuilder: () => qb, insert: jest.fn(async () => undefined) })),
+      update: jest.fn(async () => undefined),
+      delete: jest.fn(async () => undefined),
       find: jest.fn(async () => opts.takenRows ?? []),
       findOne: jest.fn(async (entity: any, { where }: any) => {
         if (entity === Tournament) return tournamentRow;
         if (entity === TournamentRegistration) return registered.has(where.userId) ? { id: 'r' } : null;
         return null;
       }),
-      findOneOrFail: jest.fn(async (entity: any) => (entity === User ? { id: userId, username: 'player_one' } : {})),
+      findOneOrFail: jest.fn(async (entity: any) => (entity === User ? { id: userId, username: 'player_one', dateOfBirth: '1990-01-01' } : {})),
       create: jest.fn((_entity: any, data: any) => ({ id: `row-${saved.length + 1}`, createdAt: new Date(), ...data })),
       save: jest.fn(async (row: any) => {
         if (Array.isArray(row)) saved.push(...row);
@@ -96,8 +99,17 @@ describe('TournamentsService', () => {
     const members = { find: jest.fn(async () => []) } as any;
     const notifications = { emit: jest.fn(async () => ({})), notifyStaff: jest.fn(async () => undefined) } as any;
 
-    const service = new TournamentsService(tournaments, registrations, teams, matches, members, dataSource, storage, notifications);
-    return { service, saved, tournaments, teams, matches, notifications };
+    const wallet = {
+      lockAccount: jest.fn(async () => undefined),
+      debitForTournament: jest.fn(async () => {
+        if (opts.balance !== undefined && opts.balance < tournamentEntryTotal(tournamentRow ?? {})) throw new Error('INSUFFICIENT_BALANCE');
+        return {};
+      }),
+      refundTournamentEntry: jest.fn(async () => ({})),
+    };
+
+    const service = new TournamentsService(tournaments, registrations, teams, matches, members, dataSource, storage, notifications, wallet as never);
+    return { service, saved, tournaments, teams, matches, notifications, wallet, manager };
   }
 
   const solo = { inGameName: 'PlayerOne', inGameId: '5123456789', discord: 'player_one' };
@@ -135,6 +147,31 @@ describe('TournamentsService', () => {
       expect(team).toMatchObject({ name: 'player_one', members: ['PlayerOne'], status: TournamentTeamStatus.Verified, captainUserId: userId });
       expect(saved.find((row) => row.teamId === team.id && row.inGameId)).toMatchObject({ userId, inGameName: 'PlayerOne', inGameId: '5123456789', position: 0 });
       expect(saved.find((row) => row.teamId === team.id && !row.inGameId)).toMatchObject({ tournamentId, userId });
+    });
+
+    it('charges the entry fee from the balance and marks the team paid', async () => {
+      const { service, wallet, manager } = build({ tournament: fakeTournament({ entryFeeGel: 15, entryFeePer: 'player' }) });
+      await service.register(tournamentId, userId, { ...solo, ageConsent: true, rulesConsent: true });
+      expect(wallet.lockAccount).toHaveBeenCalledWith(userId, manager);
+      expect(wallet.debitForTournament).toHaveBeenCalledWith(userId, expect.any(String), 15, manager);
+      expect(manager.update).toHaveBeenCalledWith(TournamentTeam, expect.any(String), expect.objectContaining({ paymentStatus: TournamentPaymentStatus.Paid, entryFeePaid: 15 }));
+    });
+
+    it('refuses a paid registration without enough balance (no team is kept)', async () => {
+      const { service } = build({ tournament: fakeTournament({ entryFeeGel: 15 }), balance: 10 });
+      await expect(service.register(tournamentId, userId, { ...solo, ageConsent: true, rulesConsent: true })).rejects.toThrow('Insufficient WaveCoin balance for the entry fee');
+    });
+
+    it('asks for the 18+ and rules ticks when the tournament has a fee', async () => {
+      const { service } = build({ tournament: fakeTournament({ entryFeeGel: 15 }) });
+      await expect(service.register(tournamentId, userId, solo)).rejects.toThrow(BadRequestException);
+    });
+
+    it('charges nothing for a free tournament', async () => {
+      const { service, wallet } = build();
+      await service.register(tournamentId, userId, solo);
+      expect(wallet.lockAccount).not.toHaveBeenCalled();
+      expect(wallet.debitForTournament).not.toHaveBeenCalled();
     });
 
     it('requires the in-game name and ID', async () => {
@@ -213,6 +250,37 @@ describe('TournamentsService', () => {
     it('refuses to change the team size once teams have registered', async () => {
       const { service } = build({ teams: 1 });
       await expect(service.update(tournamentId, { teamSize: 4 })).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('entry fee', () => {
+    it('totals per player × team size, or the flat team fee', () => {
+      expect(tournamentEntryTotal({ entryFeeGel: 10, entryFeePer: 'player', teamSize: 4 })).toBe(40);
+      expect(tournamentEntryTotal({ entryFeeGel: 25, entryFeePer: 'team', teamSize: 4 })).toBe(25);
+      expect(tournamentEntryTotal({ entryFeeGel: 0, teamSize: 5 })).toBe(0);
+    });
+
+    it('cannot change once a team has paid', async () => {
+      const { service, teams } = build({ tournament: fakeTournament({ entryFeeGel: 10 }) });
+      teams.count = jest.fn(async () => 1);
+      await expect(service.update(tournamentId, { entryFeeGel: 20 })).rejects.toThrow('The entry fee cannot change after a team has paid it');
+    });
+
+    it('will not verify a team that has not paid', async () => {
+      const unpaid = { id: 'team-1', tournamentId, captainUserId: userId, status: TournamentTeamStatus.Pending, paymentStatus: TournamentPaymentStatus.Unpaid };
+      const { service, manager } = build({ tournament: fakeTournament({ entryFeeGel: 10 }), teamRows: [unpaid] });
+      manager.findOneOrFail = jest.fn(async () => ({ ...unpaid }));
+      await expect(service.adminSetTeamStatus(tournamentId, 'team-1', TournamentTeamStatus.Verified)).rejects.toThrow('This team has not paid the entry fee yet');
+    });
+
+    it('refunds exactly what was paid when staff reject a paid team', async () => {
+      const paid = { id: 'team-1', tournamentId, captainUserId: userId, name: 'W', status: TournamentTeamStatus.Pending, paymentStatus: TournamentPaymentStatus.Paid, entryFeePaid: 40 };
+      const { service, manager, wallet, teams } = build({ tournament: fakeTournament({ entryFeeGel: 10, teamSize: 4 }), teamRows: [paid] });
+      manager.findOneOrFail = jest.fn(async () => ({ ...paid }));
+      teams.findOneOrFail = jest.fn(async () => ({ ...paid, captain: { username: 'player_one' }, roster: [], createdAt: new Date() }));
+      await service.adminSetTeamStatus(tournamentId, 'team-1', TournamentTeamStatus.Rejected);
+      expect(wallet.refundTournamentEntry).toHaveBeenCalledWith(userId, 'team-1', 40, manager);
+      expect(manager.update).toHaveBeenCalledWith(TournamentTeam, 'team-1', expect.objectContaining({ paymentStatus: TournamentPaymentStatus.Refunded }));
     });
   });
 

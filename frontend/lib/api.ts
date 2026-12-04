@@ -1,5 +1,11 @@
 import { prepareCoverImage, shrinkPhoto } from './image-resize'
 import type {
+  AdminHomeCard,
+  AdminHomeLayout,
+  HomeCardFeature,
+  HomeCardTone,
+  HomeSectionKey,
+  PublicHomeLayout,
   ComplianceStatus,
   ConsentRecordView,
   PlatformActivity,
@@ -123,6 +129,8 @@ import type {
   TournamentStatus,
   PublicTournamentTeam,
   TournamentPlayerLookup,
+  TournamentPaymentDue,
+  TournamentFeePer,
   PublicUserSearchResult,
   PublicTournamentMatch,
   MyTournamentEntry,
@@ -261,6 +269,12 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'You just created this listing — open it from My Listings instead of creating it again': 'ეს განცხადება ახლახან შექმენი — გახსენი „ჩემი განცხადებებიდან“, ხელახლა შექმნა არ არის საჭირო.',
   'Insufficient WaveCoin balance for this purchase': 'ბალანსი არ არის საკმარისი. შეავსეთ საფულე და სცადეთ თავიდან.',
   'Insufficient WaveCoin balance for this session': 'ბალანსი არ არის საკმარისი. შეავსეთ საფულე და სცადეთ თავიდან.',
+  'Insufficient WaveCoin balance for the entry fee': 'ბალანსი არ არის საკმარისი მონაწილეობის საფასურისთვის. შეავსეთ ბალანსი და სცადეთ თავიდან.',
+  'This team has not paid the entry fee yet': 'გუნდს მონაწილეობის საფასური ჯერ არ გადაუხდია — დადასტურება გადახდის შემდეგ შეიძლება.',
+  'The entry fee cannot change after a team has paid it': 'საფასურს ვერ შეცვლით — ერთმა გუნდმა უკვე გადაიხადა.',
+  'This team has no entry fee to pay': 'ამ გუნდს გადასახდელი არაფერი აქვს.',
+  'The tournament has started — contact support': 'ტურნირი უკვე დაიწყო — მიმართეთ მხარდაჭერას.',
+  'You have no team in this tournament': 'ამ ტურნირზე გუნდი არ გაქვთ.',
   'This item is out of stock': 'ეს ნივთი ამოიწურა.',
   'This key listing is out of stock': 'ამ განცხადების გასაღებები ამოიწურა.',
   'You can only cancel before the seller starts work': 'გაუქმება შესაძლებელია მხოლოდ გამყიდველის მიერ მუშაობის დაწყებამდე.',
@@ -1061,12 +1075,13 @@ export const api = {
   adminSaveRewardPrize: (place: number, title: string, description: string | null) =>
     request<RewardPrizeView[]>(`/admin/rewards/prizes/${place}`, { method: 'POST', body: JSON.stringify({ title, description }) }),
   adminUploadRewardPrizeImage: async (place: number, file: File) => upload<RewardPrizeView[]>(`/admin/rewards/prizes/${place}/image`, await prepareCoverImage(file)),
-  adminSaveRewardSettings: (patch: { streakBonusXp?: number; enabled?: boolean }) =>
+  adminSaveRewardSettings: (patch: { streakBonusXp?: number; enabled?: boolean; periodEnd?: string }) =>
     request<{ ok: true }>('/admin/rewards/settings', { method: 'POST', body: JSON.stringify(patch) }),
   adminSetRewardDelivered: (id: string, delivered: boolean) =>
     request<{ ok: true }>(`/admin/rewards/wins/${id}/delivered`, { method: 'POST', body: JSON.stringify({ delivered }) }),
-  adminFinalizeRewardWeek: (weekStart: string) =>
-    request<{ created: number }>('/admin/rewards/finalize', { method: 'POST', body: JSON.stringify({ weekStart }) }),
+  // Settles every ended leaderboard period that isn't settled yet (or one, by its first day).
+  adminFinalizeRewardPeriods: (periodStart?: string) =>
+    request<{ created: number }>('/admin/rewards/finalize', { method: 'POST', body: JSON.stringify(periodStart ? { periodStart } : {}) }),
 
   // The caller's Super-Admin-controlled powers (WaveCoin adjust + cap, suspend/restore).
   adminMyPermissions: () => request<StaffPermissions>('/admin/platform-settings/my-permissions'),
@@ -1309,6 +1324,20 @@ export const api = {
   adminDeletePromoCode: (id: string) => request<{ ok: true }>(`/admin/promo-codes/${id}`, { method: 'DELETE' }),
   adminDeleteBanner: (id: string) => request<{ ok: true }>(`/admin/banners/${id}`, { method: 'DELETE' }),
 
+  // Home page CMS (owner 2026-12-04): service picture cards + section switches (backend/src/marketing).
+  getHomeLayout: () => request<PublicHomeLayout>('/home/layout'),
+  adminGetHome: () => request<AdminHomeLayout>('/admin/home'),
+  adminCreateHomeCard: (payload: { title: string; subtitle?: string; linkUrl: string; tone?: HomeCardTone; wide?: boolean; visible?: boolean; requiresFeature?: HomeCardFeature | null }) =>
+    request<AdminHomeCard>('/admin/home/cards', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateHomeCard: (id: string, payload: Partial<{ title: string; subtitle: string; linkUrl: string; tone: HomeCardTone; wide: boolean; visible: boolean; requiresFeature: HomeCardFeature | null }>) =>
+    request<AdminHomeCard>(`/admin/home/cards/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  adminUploadHomeCardImage: async (id: string, file: File) => upload<AdminHomeCard>(`/admin/home/cards/${id}/image`, await shrinkPhoto(file)),
+  adminClearHomeCardImage: (id: string) => request<AdminHomeCard>(`/admin/home/cards/${id}/image`, { method: 'DELETE' }),
+  adminDeleteHomeCard: (id: string) => request<{ ok: true }>(`/admin/home/cards/${id}`, { method: 'DELETE' }),
+  adminOrderHomeCards: (ids: string[]) => request<AdminHomeCard[]>('/admin/home/cards/order', { method: 'POST', body: JSON.stringify({ ids }) }),
+  adminSetHomeSections: (sections: Array<{ key: HomeSectionKey; visible: boolean }>) =>
+    request<AdminHomeLayout['sections']>('/admin/home/sections', { method: 'POST', body: JSON.stringify({ sections }) }),
+
   // --- Trust & Safety (backend/src/trust/) ---
   createReport: (payload: { targetType: ReportTargetType; targetId: string; reason: ReportReason; details?: string }) =>
     request<{ id: string; status: ReportStatus }>('/reports', { method: 'POST', body: JSON.stringify(payload) }),
@@ -1394,6 +1423,12 @@ export const api = {
 
   withdrawFromTournament: (id: string) => request<{ ok: boolean }>(`/tournaments/${id}/withdraw`, { method: 'POST' }),
 
+  // Paid entry (owner 2026-12-04): the captain pays a team's outstanding entry fee from the balance.
+  payTournamentEntry: (id: string) => request<PublicTournamentTeam>(`/tournaments/${id}/teams/mine/pay`, { method: 'POST' }),
+
+  // The caller's unpaid entry fees as captain (the reminder after login).
+  myTournamentPayments: () => request<TournamentPaymentDue[]>('/me/tournament-payments'),
+
   listTournamentTeams: (id: string) => request<PublicTournamentTeam[]>(`/tournaments/${id}/teams`),
 
   listTournamentMatches: (id: string) => request<PublicTournamentMatch[]>(`/tournaments/${id}/matches`),
@@ -1468,6 +1503,8 @@ export const api = {
     format?: TournamentFormat
     groupAdvance?: number
     semifinalAdvance?: number
+    entryFeeGel?: number
+    entryFeePer?: TournamentFeePer
   }) => request<PublicTournamentSummary>('/admin/tournaments', { method: 'POST', body: JSON.stringify(payload) }),
 
   adminUpdateTournament: (
@@ -1490,6 +1527,8 @@ export const api = {
       format: TournamentFormat
       groupAdvance: number
       semifinalAdvance: number
+      entryFeeGel: number
+      entryFeePer: TournamentFeePer
     }>,
   ) => request<PublicTournamentSummary>(`/admin/tournaments/${id}`, { method: 'POST', body: JSON.stringify(payload) }),
 

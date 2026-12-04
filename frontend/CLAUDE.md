@@ -1175,7 +1175,7 @@ frontend has no dedicated banner; `GET /health` exposes `maintenance` for a futu
 - **Wallet**:
   - The four cards in the owner's wording, all from the server (`inEscrow`, `availableToWithdraw`,
     `totalToppedUp` — see `backend/src/withdrawals/CLAUDE.md`).
-  - The `wb-` top-up card follows the Bank of Georgia design. The bank is named in a text badge;
+  - The `wb-` top-up card (replaced by the `tu-` card on 2026-12-04, see the end of this file) followed the Bank of Georgia design. The bank is named in a text badge;
     the cropped `bog-mark.png` was removed on 2026-10-24, and only the bank's official logo file
     may replace the badge.
 - **Auth** (`components/auth/*`, `ax-` CSS):
@@ -1724,3 +1724,39 @@ as the `api.login/register/requestPasswordReset` second argument (an `X-Turnstil
 `interaction-only` (invisible for most visitors; a suspicious browser gets a checkbox in the box).
 Used by `LoginForm` (page, drawer, phone card), `/register` and `/forgot-password`. Backend rules:
 `backend/src/auth/CLAUDE.md`.
+
+## 2026-12-04 Owner round (seasons, paid entry, lightbox, top-up card, product page, home CMS)
+- **User Hub seasons**: the leaderboard is a season (first one 2026-11-30 → 2027-01-25, then a month
+  each), not a week. `/hub` and Admin → User Hub say "season"; Admin edits the season's last day
+  (`adminSaveRewardSettings({ periodEnd })`) and can fix an ended season's winners by start date.
+  Rules: `backend/src/rewards/CLAUDE.md`.
+- **Paid tournament entry**: registering a paid tournament debits the entry fee (the registration
+  modal shows it and a BOG top-up card when the balance is short); `components/TournamentPaymentGate.tsx`
+  (in `Layout`) asks captains of unpaid teams to pay after login, and unpaid teams show as pending.
+  Admin → Tournaments has the numeric fee (per player / per team) and payment chips on teams. Rules:
+  `backend/src/tournaments/CLAUDE.md` → "Paid entry".
+- **Gallery lightbox** (`components/ImageLightbox.tsx`): prev / next are 64px (52px on phones) pink →
+  violet gradient circles with SVG chevrons and a glow; close is an SVG ✕ that turns gradient on hover.
+- **Bank of Georgia top-up card** (`components/BogTopUpButton.tsx`, `tu-` CSS; the old `.bog-topup*`
+  / `wb-` rules are gone): exports `TopUpIcon`, `BogSecureBadge` (the bank's official logo on a white
+  tag + "secure payment") and the compact card (amount due / balance / top-up amount rows, a gradient
+  pay button, the badge, a note) used on the product page, tournament fee box and payment gate. The
+  wallet's form (`.tu-card.tu-wallet`) has a − / amount / + stepper, quick amounts and the total + pay
+  button. Layout follows the **card's own width** (container `topup`): stacked when narrow, two columns
+  from 620px of card; quick amounts drop to 2 columns only under 270px. Containment sits on the
+  full-width card and the grid on the inner `.tu-layout` (an element can't query itself).
+- **Product page on phones**: the secondary actions are one 2-column grid of equal 46px buttons
+  (`.ld-actions .ld-action`, icon + label; `is-on` saved, `is-admin` gold, `is-report` muted; an odd
+  last button spans the row); the stat tiles share one row height (`grid-auto-rows: 1fr`) with the
+  small chip pinned to the bottom, so tiles line up whatever their text length.
+- **Home page CMS** (Admin → მთავარი გვერდი, `pages/admin/home.tsx`, `ahc-` CSS; backend
+  `backend/src/marketing/CLAUDE.md`): staff change each service card's photo, title, subtitle, link,
+  colour, square / wide, "only while User Hub / Team Finder is on", hide, order (↑ / ↓), delete, add
+  (max 12), with a live preview using the home grid itself (`ServiceCardsGrid`); plus a show / hide
+  switch per home section. The home reads `lib/home-layout.ts#useHomeLayout()` once per load (last
+  answer kept in `localStorage wavehub.homeLayout`; `DEFAULT_HOME_CARDS` if the API is down) and hides
+  sections with the `hidden` attribute (`sectionShown`). Grid (`hs-wrap` / `hs-squares` /
+  `hs-wides`): squares share one row (`--hs-cols`, over 6 → two rows), wides under them (3:2 for
+  2 wides under 5 squares); ≤1100px a 6-track grid (3 per row, a last pair halves, a lone last card
+  the row); ≤760px 2 per row, an odd last card spans the row. A card with no photo is its colour's
+  gradient (`.plain`) or the reward chest (`art: chest`). Card titles are CMS text (`data-i18n-keep`).

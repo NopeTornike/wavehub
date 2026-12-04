@@ -122,6 +122,10 @@ export enum WalletLedgerType {
   PlatformFee = 'platform_fee',
   // A redeemed promo code (marketing/): spendable credit, never withdrawable earnings.
   PromoCredit = 'promo_credit',
+  // Paid tournament entry (owner 2026-12-04): the captain's debit at registration / payment, and its
+  // refund (team withdrew, rejected by staff, tournament deleted). Platform money, never earnings.
+  TournamentEntry = 'tournament_entry',
+  TournamentRefund = 'tournament_refund',
 }
 
 export enum WalletLedgerStatus {
@@ -235,6 +239,9 @@ export enum NotificationType {
   // the match. Won/Lost are the recorded result ("Lost — winner: X").
   TournamentTeamVerified = 'tournament_team_verified',
   TournamentTeamRejected = 'tournament_team_rejected',
+  // Paid entry (owner 2026-12-04): the captain owes the entry fee / it was refunded.
+  TournamentPaymentDue = 'tournament_payment_due',
+  TournamentEntryRefunded = 'tournament_entry_refunded',
   TournamentMatchScheduled = 'tournament_match_scheduled',
   TournamentMatchReminder = 'tournament_match_reminder',
   TournamentRoomOpen = 'tournament_room_open',
@@ -1543,6 +1550,36 @@ export enum TournamentStatus {
 
 // Every registration is a team (a solo tournament's team is one player, auto-verified). Squad
 // teams start Pending until tournament staff verify them.
+// Paid tournament entry (owner 2026-12-04). `not_required` = free tournament; `unpaid` teams stay
+// pending (staff can't verify them) until the captain pays from their balance.
+export enum TournamentPaymentStatus {
+  NotRequired = 'not_required',
+  Unpaid = 'unpaid',
+  Paid = 'paid',
+  Refunded = 'refunded',
+}
+
+export type TournamentFeePer = 'player' | 'team';
+
+/** What one team owes: the fee per player × team size, or the flat team fee. Two decimals. */
+export function tournamentEntryTotal(t: { entryFeeGel?: number | null; entryFeePer?: TournamentFeePer | null; teamSize?: number | null }): number {
+  const fee = Math.max(0, Number(t.entryFeeGel) || 0);
+  const total = (t.entryFeePer ?? 'player') === 'team' ? fee : fee * Math.max(1, t.teamSize ?? 1);
+  return Math.round(total * 100) / 100;
+}
+
+// GET me/tournament-payments — a captain's unpaid entry fees (shown on login until paid).
+export interface TournamentPaymentDue {
+  tournamentId: string;
+  tournamentName: string;
+  teamId: string;
+  teamName: string;
+  amountGel: number;
+  entryFeeGel: number;
+  entryFeePer: TournamentFeePer;
+  teamSize: number;
+}
+
 export enum TournamentTeamStatus {
   Pending = 'pending',
   Verified = 'verified',
@@ -1592,6 +1629,9 @@ export interface PublicTournamentTeam {
   players: TournamentTeamPlayer[];
   // Discord invite/username (client feedback #6) — only in staff views and the caller's own team.
   discord?: string | null;
+  // Entry fee state (owner 2026-12-04) — only in staff views and the caller's own team.
+  paymentStatus?: TournamentPaymentStatus;
+  entryFeePaid?: number | null;
   status: TournamentTeamStatus;
   // Battle-royale group (owner 2026-11-14), set by staff; null = not assigned yet.
   groupName: string | null;
@@ -1806,6 +1846,10 @@ export interface PublicTournamentSummary {
   // How many teams leave each group, and how many leave the semifinals (battle royale).
   groupAdvance: number;
   semifinalAdvance: number;
+  // Entry fee in GEL (0 = free), charged from the captain's balance at registration (owner
+  // 2026-12-04); per player × teamSize or a flat team fee — `tournamentEntryTotal`.
+  entryFeeGel: number;
+  entryFeePer: TournamentFeePer;
 }
 
 export type TournamentFormat = 'versus' | 'battle_royale';
@@ -2506,7 +2550,9 @@ export interface RewardPrizeView {
 }
 export interface RewardWinView {
   id: string;
+  // The competition's first day (a week before 2026-12-04, a leaderboard period since) and last day.
   weekStart: string;
+  periodEnd: string;
   place: number;
   xp: number;
   prize: RewardPrizeView;
@@ -2517,9 +2563,16 @@ export interface RewardHub {
   enabled: boolean;
   today: string; // Tbilisi date YYYY-MM-DD
   resetsAt: string; // next Tbilisi midnight (ISO)
+  // The leaderboard competition (owner 2026-12-04: a month long — the first one through 2027-01-25).
+  // Tbilisi days; `periodEnd` is the last day, `periodEndsAt` the moment it ends (ISO).
+  periodStart: string;
+  periodEnd: string;
+  periodEndsAt: string;
+  // Same values as the period (kept for clients built before 2026-12-04).
   weekStart: string;
   weekEndsAt: string;
-  xp: { total: number; week: number; level: number; levelFloor: number; nextLevelAt: number };
+  // `period` = XP earned in the current competition (`week` is the same number, legacy name).
+  xp: { total: number; week: number; period: number; level: number; levelFloor: number; nextLevelAt: number };
   streak: { days: number; todayDone: boolean; position: number; bonusXp: number };
   daily: RewardTaskView[];
   achievements: RewardTaskView[];
@@ -2554,6 +2607,8 @@ export interface AdminRewards {
   enabled: boolean;
   winners: AdminRewardWinner[];
   leaderboard: RewardLeaderRow[];
+  // The running leaderboard competition (staff can move `end`, the last day).
+  period: { start: string; end: string; endsAt: string };
 }
 
 // GET stats/activity (owner 2026-11-22, home "Platform Activity") — real counts only.
@@ -2769,10 +2824,65 @@ export const PAID_TOURNAMENT_MIN_AGE = 18;
 
 // Round 10: a tournament is "paid" when its admin-entered entry fee is something other than empty /
 // 0 / free. Paid tournaments need the 18+ and rules consents and an adult DOB for every player.
+// Since 2026-12-04 the charged amount is the numeric `entryFeeGel`; use `tournamentIsPaid` for a
+// tournament object (either signal counts, so a text-only fee still asks for the consents).
+export function tournamentIsPaid(t: { entryFeeGel?: number | null; details?: Record<string, string> | null }): boolean {
+  return (Number(t.entryFeeGel) || 0) > 0 || isPaidTournament(t.details);
+}
+
 export function isPaidTournament(details: Record<string, string> | null | undefined): boolean {
   const fee = (details?.entryFee ?? '').trim().toLowerCase();
   if (!fee) return false;
   const stripped = fee.replace(/(gel|₾|ლარი|lari|wavecoin|wc)/g, '').trim();
   if (/^(0+([.,]0+)?|free|უფასო|უფასოა|-|—|–)?$/.test(stripped)) return false;
   return true;
+}
+
+// Home page CMS (owner 2026-12-04: "admin should change the image and texts of these from the CMS …
+// hide, rearrange, change images"). The service picture cards are rows staff edit in Admin → Home
+// page; the home sections below can each be hidden. Owned by backend/src/marketing (home-cms.*).
+export type HomeCardTone = 'pink' | 'violet' | 'cyan' | 'gold';
+export const HOME_CARD_TONES: HomeCardTone[] = ['pink', 'violet', 'cyan', 'gold'];
+// A card can follow a site switch (Admin → Settings): hidden while that feature is off.
+export type HomeCardFeature = 'rewardsHub' | 'teamFinder';
+export const HOME_CARD_FEATURES: HomeCardFeature[] = ['rewardsHub', 'teamFinder'];
+export interface PublicHomeCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  linkUrl: string;
+  // Uploaded photo or a bundled /assets path; null = the tone's gradient (plus the chest art when `art` is 'chest').
+  imageUrl: string | null;
+  art: 'chest' | null;
+  tone: HomeCardTone;
+  // A wide banner-like card in the row under the square tiles.
+  wide: boolean;
+  requiresFeature: HomeCardFeature | null;
+}
+export interface AdminHomeCard extends PublicHomeCard {
+  visible: boolean;
+  sortOrder: number;
+  updatedAt: string;
+}
+export type HomeSectionKey = 'services' | 'escrow' | 'featuredItems' | 'competition' | 'leaderboards' | 'bannerStrip' | 'steam' | 'cta' | 'howItWorks' | 'faq';
+export const HOME_SECTION_KEYS: HomeSectionKey[] = ['services', 'escrow', 'featuredItems', 'competition', 'leaderboards', 'bannerStrip', 'steam', 'cta', 'howItWorks', 'faq'];
+export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
+  services: 'სერვისების ბარათები',
+  escrow: 'Escrow ბარათი',
+  featuredItems: 'Featured Items',
+  competition: 'Coaching & Tournaments',
+  leaderboards: 'Leaderboards',
+  bannerStrip: 'ბანერების ზოლი',
+  steam: 'Steam Keys',
+  cta: '„Level ასაწევად?“ ბლოკი',
+  howItWorks: 'როგორ მუშაობს',
+  faq: 'FAQ',
+};
+export interface PublicHomeLayout {
+  cards: PublicHomeCard[];
+  hiddenSections: HomeSectionKey[];
+}
+export interface AdminHomeLayout {
+  cards: AdminHomeCard[];
+  sections: Array<{ key: HomeSectionKey; visible: boolean }>;
 }

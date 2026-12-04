@@ -1,8 +1,9 @@
 # backend/src/rewards — User Hub rewards
 
 Owner request 2026-11-10 (`docs/design-mockups/round-6/02`): daily tasks staff write, each with XP;
-a 7-day streak; a weekly top-10; the weekly top 3 get staff-defined prizes through a prize box the
-winner opens on `/hub`.
+a 7-day streak; a leaderboard top-10; the top 3 of each leaderboard **season** get staff-defined
+prizes through a prize box the winner opens on `/hub`. (Seasons replaced weeks on 2026-12-04 — see
+"Leaderboard seasons" below.)
 
 ## Rules
 - **Days are Tbilisi time** (UTC+4, no DST — `tbilisiDay`, `dayStartUtc`); **weeks run Monday–Sunday**
@@ -38,19 +39,21 @@ winner opens on `/hub`.
   and inserts `reward_xp` rows with a per-user unique `key` (`task:<id>:<day>`, `task:<id>:once`,
   `streak:<day>`) using `ON CONFLICT DO NOTHING` — a task pays once however many requests race. XP is
   credited only when the hub is opened (yesterday is re-checked, so a 23:59 task isn't lost); the
-  ledger `createdAt` decides which week the XP counts for, so a finalized week never changes.
+  ledger `createdAt` decides which season the XP counts for, so a finalized season never changes.
 - **Levels**: level L starts at `50·L·(L−1)` XP (`levelFor`). The profile card's name is the user's
   real Wave rank.
 - **Streak**: consecutive days with a `login` visit ending today (or yesterday). Every 7th day pays
   `platform_settings.rewardStreakBonusXp` (default 200) once and sends a `reward_streak`
   notification. The 7 boxes show the position in the current 7-day cycle.
-- **Weekly leaderboard**: XP earned in the week, active **non-staff** accounts only, top 10, ties
-  broken by who got there first; cached 30s per week. `me.place` is the caller's rank (null for staff).
+- **Leaderboard**: XP earned in the current season, active **non-staff** accounts only, top 10, ties
+  broken by who got there first; cached 30s per season. `me.place` is the caller's rank (null for staff).
 - **Prizes**: `reward_prizes` (place 1–3: title, description, image — uploads keep transparency).
-  An hourly cron (`7 * * * *`) settles last week: the top 3 with a configured prize get a
-  `reward_wins` row (prize snapshotted) — unique `(weekStart, place)` makes it safe on several
+  An hourly cron (`7 * * * *`, `finalizeEndedPeriods`) settles every season that has ended and isn't
+  settled: the top 3 with a configured prize get a `reward_wins` row (prize snapshotted;
+  `weekStart` = the season's first day) — unique `(weekStart, place)` makes it safe on several
   instances and repeat runs — plus a `reward_weekly_prize` notification and a staff-bell entry.
-  `POST admin/rewards/finalize {weekStart}` runs it by hand (must be a finished Monday).
+  `POST admin/rewards/finalize {periodStart?}` runs it by hand: with `periodStart` that one season
+  (404 unknown, 400 not ended yet), without it every ended season (the Admin → Rewards button).
   The winner opens the box (`POST rewards/wins/:id/open`, winner only, 404 otherwise); staff hand
   the prize over themselves and mark it delivered. **No money moves automatically** — a prize is a
   description; if it's balance, staff add it through the normal audited wallet tools.
@@ -67,15 +70,31 @@ winner opens on `/hub`.
   `POST admin/rewards/settings {streakBonusXp?, enabled?}`, `POST admin/rewards/wins/:id/delivered`,
   `POST admin/rewards/finalize`.
 
+## Leaderboard seasons (owner 2026-12-04)
+"The leaderboard should end after a month … now it should go to 25 January."
+- `reward_periods` (`startDay` date PK, `endDay`, `finalizedAt`; migration
+  `1784404000000-RewardPeriods`, seeded `2026-11-30 → 2027-01-25`). The season containing today is
+  the current one. When the last one has ended, the next is created lazily (`currentPeriod`, insert
+  `ON CONFLICT DO NOTHING`): it starts the day after and lasts one calendar month (`nextPeriod`:
+  same day-of-month next month minus a day, clamped — `addMonths`). Cached 30 s per day.
+- Staff move the running season's last day: `POST admin/rewards/settings {periodEnd: 'YYYY-MM-DD'}`
+  (400 if before today / the start, or more than 24 months out). Audited with the other settings.
+- API: `GET rewards/hub` returns `periodStart`, `periodEnd`, `periodEndsAt` (and the old
+  `weekStart` / `weekEndsAt` as aliases for cached clients) and `xp.period`; `RewardWinView.periodEnd`
+  (a win from before seasons falls back to its week's Sunday); `GET admin/rewards` has
+  `period: {start, end, endsAt}`.
+
 ## Schema
 Migration `1784396000000-RewardsHub`: `reward_tasks`, `reward_visits` (PK userId+day+page),
 `reward_xp` (unique userId+key, index on createdAt), `reward_prizes`, `reward_wins` (unique
-weekStart+place), `platform_settings.rewardStreakBonusXp`. Seeds the mockup's starter tasks (all
+weekStart+place — since seasons, `weekStart` holds the season's first day), `platform_settings.rewardStreakBonusXp`;
+`reward_periods` (`1784404000000-RewardPeriods`). Seeds the mockup's starter tasks (all
 real checks; staff can edit or switch them off). Raw SQL throughout — no TypeORM entities.
 
 ## Tests
 `backend/test/owner-2026-11-12-rewards.e2e-spec.ts`: helpers, once-per-day crediting, staff kept off
-the board, the 7-day bonus once, task CRUD + validation, finalization exactly once, winner-only
+the board, the 7-day bonus once, task CRUD + validation, season helpers, finalization exactly once
+(current season 400, unknown 404, the cron settles nothing twice), moving the season end, winner-only
 opening, delivered flag, switch off, audit rows.
 
 ## Frontend

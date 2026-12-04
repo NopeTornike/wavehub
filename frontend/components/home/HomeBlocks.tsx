@@ -1,11 +1,13 @@
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import type { PlatformActivity, PublicTournamentSummary, SellerLeaderboard, TournamentLeaderboard } from '@wavehub/shared-types'
+import { useEffect, useState, type CSSProperties } from 'react'
+import type { PlatformActivity, PublicHomeCard, PublicTournamentSummary, SellerLeaderboard, TournamentLeaderboard } from '@wavehub/shared-types'
 import { TournamentStatus } from '@wavehub/shared-types'
 import Avatar from '../Avatar'
 import RewardChest from '../rewards/RewardChest'
 import { api } from '../../lib/api'
 import { useFeatures } from '../../lib/features'
+import { DEFAULT_HOME_CARDS, useHomeLayout } from '../../lib/home-layout'
+import { sameSitePath } from '../HomeBanners'
 import { tournamentPrimaryHref } from '../../lib/tournaments'
 import { tournamentStart } from '../tournaments/MatchCountdownCard'
 import { pollWhileVisible } from '../../lib/visible-poll'
@@ -129,33 +131,60 @@ export function PlatformActivityCard() {
   )
 }
 
-// Image 3: the services as picture cards — four squares, then two wide ones.
-const ART = (file: string) => `linear-gradient(180deg, rgba(6, 4, 18, .05) 0%, rgba(6, 4, 18, .55) 55%, rgba(6, 4, 18, .92) 100%), url("/assets/${file}")`
+// Image 3: the services as picture cards — square tiles, then the wide ones in their own row.
+// Owner 2026-12-04: the cards come from the CMS (Admin → მთავარი გვერდი: image, texts, link, colour,
+// wide / square, hide, order). Any count stays symmetrical: the squares share one row on desktop
+// (two when there are more than six), and a phone's odd last tile spans the row.
+const ART = (url: string) => `linear-gradient(180deg, rgba(6, 4, 18, .05) 0%, rgba(6, 4, 18, .55) 55%, rgba(6, 4, 18, .92) 100%), url("${url.replace(/"/g, '%22')}")`
+function squareColumns(n: number): number {
+  return n <= 6 ? Math.max(n, 1) : Math.ceil(n / Math.ceil(n / 6))
+}
+function ServiceCard({ card }: { card: PublicHomeCard }) {
+  const chest = !card.imageUrl && card.art === 'chest'
+  return (
+    <Link
+      href={sameSitePath(card.linkUrl) ?? card.linkUrl}
+      className={`hs-card hs-${card.tone}${card.wide ? ' wide' : ''}${chest ? ' chest' : ''}${!card.imageUrl && !chest ? ' plain' : ''}`}
+      style={card.imageUrl ? { backgroundImage: ART(card.imageUrl) } : undefined}
+    >
+      {chest && <RewardChest className="hs-chest" />}
+      <span className="hs-copy">
+        <strong data-i18n-keep="">{card.title}</strong>
+        {card.subtitle && <small data-i18n-keep="">{card.subtitle}</small>}
+      </span>
+      <span className="hs-go" aria-hidden="true">
+        ›
+      </span>
+    </Link>
+  )
+}
 export function HomeServiceCards() {
   const features = useFeatures()
-  const cards: Array<{ title: string; sub: string; href: string; art?: string; chest?: boolean; wide?: boolean; tone: string }> = [
-    { title: 'Marketplace', sub: 'Accounts • Items', href: '/marketplace', art: 'sell/account-card.jpg', tone: 'pink' },
-    { title: 'Tournaments', sub: 'Compete • Win', href: '/tournaments', art: 'pubg-mobile-marketplace-cover.webp', tone: 'violet' },
-    { title: 'Coaching', sub: 'Learn • Improve', href: '/coaching', art: 'cs2-marketplace-photo.webp', tone: 'cyan' },
-    ...(features?.rewardsHub !== false ? [{ title: 'Rewards', sub: 'Tasks • Earn', href: '/hub', chest: true, tone: 'gold' }] : []),
-    ...(features?.teamFinder ? [{ title: 'Team Finder', sub: 'CS2 • 5v5', href: '/team-finder', art: 'cs2-marketplace-cover.webp', tone: 'violet' }] : []),
-    { title: 'CS2 SKINS', sub: 'Skins • Knives • Gloves', href: '/marketplace?type=skin&game=cs2', art: 'sell/cs2-skins-card.jpg', wide: true, tone: 'gold' },
-    { title: 'Individual Services', sub: 'Boosting • Custom', href: '/services', art: 'sell/services-card.jpg', wide: true, tone: 'pink' },
-  ]
+  const layout = useHomeLayout()
+  return <ServiceCardsGrid cards={(layout?.cards ?? DEFAULT_HOME_CARDS).filter((c) => !c.requiresFeature || features?.[c.requiresFeature] !== false)} />
+}
+
+/** The cards laid out as on the home page (also Admin → მთავარი გვერდი's live preview). */
+export function ServiceCardsGrid({ cards }: { cards: PublicHomeCard[] }) {
+  const squares = cards.filter((c) => !c.wide)
+  const wides = cards.filter((c) => c.wide)
+  if (cards.length === 0) return null
   return (
-    <div className={`hs-grid${cards.filter((c) => !c.wide).length === 5 ? ' five' : ''}`}>
-      {cards.map((c) => (
-        <Link key={c.title} href={c.href} className={`hs-card hs-${c.tone}${c.wide ? ' wide' : ''}${c.chest ? ' chest' : ''}`} style={c.art ? { backgroundImage: ART(c.art) } : undefined}>
-          {c.chest && <RewardChest className="hs-chest" />}
-          <span className="hs-copy">
-            <strong data-i18n-keep="">{c.title}</strong>
-            <small data-i18n-keep="">{c.sub}</small>
-          </span>
-          <span className="hs-go" aria-hidden="true">
-            ›
-          </span>
-        </Link>
-      ))}
+    <div className="hs-wrap">
+      {squares.length > 0 && (
+        <div className="hs-grid hs-squares" style={{ '--hs-cols': squareColumns(squares.length) } as CSSProperties}>
+          {squares.map((c) => (
+            <ServiceCard key={c.id} card={c} />
+          ))}
+        </div>
+      )}
+      {wides.length > 0 && (
+        <div className={`hs-grid hs-wides${wides.length === 2 && squares.length === 5 ? ' split' : ''}`} style={{ '--hs-cols': Math.min(wides.length, 3) } as CSSProperties}>
+          {wides.map((c) => (
+            <ServiceCard key={c.id} card={c} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

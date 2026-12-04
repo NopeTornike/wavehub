@@ -101,3 +101,35 @@ A used code is deactivated (`PATCH … {active:false}`) instead. Audited (`promo
   YouTube-style — hidden while playing, flashed after a tap / shown on mouse movement, persistent
   while paused, a spinner while buffering. No `:hover` visibility rules (a phone tap left `:hover`
   stuck, which kept the button on screen and made it flicker).
+
+## 2026-12-04 Home page CMS (Admin → მთავარი გვერდი)
+Owner: "admin should change the image of these and the texts too from the CMS … hide, rearrange,
+image changing, all." Files: `home-card.entity.ts`, `home-cms.service.ts`, `home-cms.controller.ts`,
+`dto/home-cms.dto.ts`; migration `1784405000000-HomeCms`.
+- **`home_service_cards`**: the home page's picture cards (Marketplace / Tournaments / Coaching /
+  Rewards / Team Finder / CS2 SKINS / Individual Services). Columns: `title` (≤40), `subtitle` (≤60),
+  `linkUrl` (`BANNER_LINK`: site path or `https://`), `imageUrl` (upload or a bundled `/assets/…`),
+  `art` (`chest` = the drawn reward chest when there's no photo), `tone` (pink / violet / cyan / gold
+  — the card's accent), `wide` (own row under the squares), `requiresFeature` (`rewardsHub` /
+  `teamFinder`: the frontend hides the card while that feature switch is off), `visible`, `sortOrder`.
+  CHECK constraints on `tone` / `art` / `requiresFeature`. The migration seeds the seven cards exactly
+  as the home showed them (bundled images), so nothing changes on deploy.
+- **`home_sections`** (`key` PK, `visible`): show / hide whole home blocks. Keys are shared-types
+  `HOME_SECTION_KEYS` (services, escrow, featuredItems, competition, leaderboards, bannerStrip, steam,
+  cta, howItWorks, faq) with Georgian `HOME_SECTION_LABELS`. A missing row = visible.
+- **Public**: `GET home/layout` (`@EdgeCache` short) → `{ cards (visible only, in order),
+  hiddenSections }`.
+- **Admin** (Super Admin + Main Administrator, `CONTENT_ROLES`, every write audit-logged):
+  `GET admin/home` (all cards + every section's state), `POST admin/home/cards` (max 12, appended
+  last), `PATCH admin/home/cards/:id`, `POST admin/home/cards/:id/image` (byte-sniffed image, 8MB,
+  `UPLOAD_THROTTLE`; 415 for a non-image; the old uploaded file is deleted), `DELETE
+  admin/home/cards/:id/image`, `DELETE admin/home/cards/:id`, `POST admin/home/cards/order` (`ids` =
+  every card exactly once, else 400; row-locked transaction), `POST admin/home/sections`
+  (`sections: [{key, visible}]`, a key twice = 400). Audit actions `home_card.create|update|set_image|
+  clear_image|delete|reorder`, `home_section.update`.
+- `storage.remove()` only deletes `/uploads/<uuid>` files, so clearing a seeded card's bundled
+  `/assets/…` image never touches the bundle.
+- Frontend: `frontend/lib/home-layout.ts` (`useHomeLayout`, `sectionShown`, `DEFAULT_HOME_CARDS` as
+  the fallback when the API is unreachable), `components/home/HomeBlocks.tsx#ServiceCardsGrid`,
+  `pages/index.tsx` (each section checks `sectionShown`), `pages/admin/home.tsx`.
+- e2e: `test/home-cms.e2e-spec.ts` (seed, roles + validation, card lifecycle + audit, sections).

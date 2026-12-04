@@ -11,7 +11,7 @@ import { useAuth } from '../../lib/auth'
 import { useShell } from '../../lib/shell'
 import { buildDashboard, ordinal } from '../../lib/tournament-dashboard'
 import type { Dashboard, DashRow } from '../../lib/tournament-dashboard'
-import { STAGE_LABEL, TeamMark, TIcon, tournamentCover } from '../../lib/tournaments'
+import { entryFeeText, STAGE_LABEL, TeamMark, TIcon, tournamentCover } from '../../lib/tournaments'
 import { MyTeamStatusCard, TeamMembersCard } from '../../components/tournaments/MyTeamCards'
 import type { BrTeamSummary } from '../../components/tournaments/MyTeamCards'
 import { ClockBoxes, dayMonth, StatusPill, tbilisiTime, TournamentBanner } from '../../components/tournaments/TournamentStages'
@@ -392,7 +392,7 @@ function HubWelcome({
   const count = team ? tournament.teamCount : tournament.registeredCount
   const max = team ? tournament.maxTeams : tournament.maxPlayers
   const pct = max > 0 ? Math.min(100, Math.round((count / max) * 100)) : 0
-  const fee = tournament.details?.entryFee
+  const fee = entryFeeText(tournament)
   return (
     <section className="hw-card" aria-label="ტურნირის პანელი">
       <div className="hw-top">
@@ -416,7 +416,7 @@ function HubWelcome({
         </div>
         <div className="hw-fee">
           <small>შესვლის საფასური</small>
-          <b>{fee ? `${fee}${team ? ' / Team' : ''}` : 'უფასო'}</b>
+          <b>{fee}</b>
         </div>
       </div>
       <div className="hw-links">

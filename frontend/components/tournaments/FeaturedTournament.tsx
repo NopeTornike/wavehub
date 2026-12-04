@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import type { PublicTournamentSummary } from '@wavehub/shared-types'
 import { TournamentStatus } from '@wavehub/shared-types'
 import { useShell } from '../../lib/shell'
-import { formatDay, TIcon, tournamentCover, tournamentPrimaryHref } from '../../lib/tournaments'
+import { entryFeeText, formatDay, TIcon, tournamentCover, tournamentPrimaryHref } from '../../lib/tournaments'
 import { tournamentStart } from './MatchCountdownCard'
 
 // /tournaments FEATURED section (owner 2026-11-22, image 15): the soonest open tournament (else
@@ -92,7 +92,7 @@ export default function FeaturedTournament({ tournaments, allHref = '#wtBoard' }
         <div className="ft-stat ft-pink">
           <TIcon name="key" />
           <small>შესვლის საფასური</small>
-          <b>{d.entryFee || 'უფასო'}</b>
+          <b>{entryFeeText(t)}</b>
         </div>
         <div className="ft-stat ft-violet">
           <TIcon name="users" />

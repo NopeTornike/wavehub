@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InjectRepository } from '@nestjs/typeorm';
 import { assertGameInScope, type StaffScope } from '../admin/staff-scope';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { AdminRole, brBracket, ConsentKind, isPaidTournament, brMatchPoints, brMatchTeams, NotificationType, TournamentMatchStage, TournamentMatchStatus, TournamentStatus, TournamentTeamStatus, UserStatus } from '@wavehub/shared-types';
+import { AdminRole, brBracket, ConsentKind, tournamentEntryTotal, tournamentIsPaid, TournamentPaymentStatus, brMatchPoints, brMatchTeams, NotificationType, TournamentMatchStage, TournamentMatchStatus, TournamentStatus, TournamentTeamStatus, UserStatus } from '@wavehub/shared-types';
 import type {
   AdminTournamentMatch,
   MatchRoomSide,
@@ -17,6 +17,7 @@ import type {
   TournamentTeamPlayer,
   TournamentFormat,
   TournamentTeamRef,
+  TournamentPaymentDue,
 } from '@wavehub/shared-types';
 import { Tournament } from './tournament.entity';
 import { TournamentRegistration } from './tournament-registration.entity';
@@ -36,6 +37,7 @@ import { User } from '../users/user.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { personName } from '../common/person-name';
 import { assertAdultPlayers, recordConsent, tbilisiToday } from '../compliance/consent.util';
+import { WalletService } from '../wallet/wallet.service';
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -87,6 +89,7 @@ export class TournamentsService {
     private readonly dataSource: DataSource,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly wallet: WalletService,
     // Optional so unit specs that build the service by hand keep working; Nest always injects it.
     private readonly notifier?: TournamentNotifier,
   ) {
@@ -142,6 +145,8 @@ export class TournamentsService {
       format: tournament.format ?? 'versus',
       groupAdvance: tournament.groupAdvance ?? 2,
       semifinalAdvance: tournament.semifinalAdvance ?? 4,
+      entryFeeGel: tournament.entryFeeGel ?? 0,
+      entryFeePer: tournament.entryFeePer ?? 'player',
       createdAt: tournament.createdAt.toISOString(),
     };
   }
@@ -167,7 +172,7 @@ export class TournamentsService {
       coachName: team.coachName,
       members: team.members ?? [],
       players,
-      ...(withInGameIds ? { discord: team.discord } : {}),
+      ...(withInGameIds ? { discord: team.discord, paymentStatus: team.paymentStatus, entryFeePaid: team.entryFeePaid ?? null } : {}),
       status: team.status,
       groupName: team.groupName ?? null,
       createdAt: team.createdAt.toISOString(),
@@ -281,6 +286,8 @@ export class TournamentsService {
       format: dto.format ?? (await this.defaultFormat(dto.gameId)),
       groupAdvance: dto.groupAdvance ?? 2,
       semifinalAdvance: dto.semifinalAdvance ?? 4,
+      entryFeeGel: dto.entryFeeGel ?? 0,
+      entryFeePer: dto.entryFeePer ?? 'player',
       prizes: dto.prizes ? { places: dto.prizes.places, specialRewards: dto.prizes.specialRewards, note: dto.prizes.note ?? null } : EMPTY_PRIZES,
     });
     return this.tournaments.save(tournament);
@@ -293,12 +300,24 @@ export class TournamentsService {
       const { teams } = await this.counts(id);
       if (teams > 0) throw new ConflictException('Team size cannot change after teams have registered');
     }
+    const feeBefore = tournamentEntryTotal(current);
+    const feeAfter = tournamentEntryTotal({
+      entryFeeGel: dto.entryFeeGel ?? current.entryFeeGel,
+      entryFeePer: dto.entryFeePer ?? current.entryFeePer,
+      teamSize: dto.teamSize ?? current.teamSize,
+    });
+    // What a team paid is what it gets back: the fee is fixed once anyone has paid it.
+    if (feeAfter !== feeBefore) {
+      const paid = await this.teams.count({ where: { tournamentId: id, paymentStatus: TournamentPaymentStatus.Paid } });
+      if (paid > 0) throw new ConflictException('The entry fee cannot change after a team has paid it');
+    }
     const patch: Partial<Tournament> = { ...dto, prizes: undefined } as Partial<Tournament>;
     delete patch.prizes;
     if (dto.prizes) patch.prizes = { places: dto.prizes.places, specialRewards: dto.prizes.specialRewards, note: dto.prizes.note ?? null };
     if (dto.rules !== undefined) patch.rules = dto.rules.trim() || null;
     await this.tournaments.update(id, patch);
     const saved = await this.getOrThrow(id);
+    if (feeAfter !== feeBefore) await this.syncPaymentStatuses(saved, feeAfter);
     // Players hear when play starts (once per move into "in progress").
     if (dto.status === TournamentStatus.InProgress && current.status !== TournamentStatus.InProgress) {
       void this.notifier?.tournamentStarted(saved);
@@ -324,9 +343,17 @@ export class TournamentsService {
     return this.getOrThrow(id);
   }
 
+  // Every paid entry fee goes back to its captain before the tournament (and its teams) is deleted.
   async delete(id: string): Promise<void> {
-    await this.getOrThrow(id);
-    await this.tournaments.delete(id);
+    const tournament = await this.getOrThrow(id);
+    const refunded: TournamentTeam[] = [];
+    await this.dataSource.transaction(async (manager) => {
+      await manager.findOne(Tournament, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const paid = await manager.find(TournamentTeam, { where: { tournamentId: id, paymentStatus: TournamentPaymentStatus.Paid }, order: { captainUserId: 'ASC' } });
+      for (const team of paid) if (await this.refundTeam(manager, team)) refunded.push(team);
+      await manager.delete(Tournament, id);
+    });
+    for (const team of refunded) await this.notifyRefund(tournament, team);
   }
 
   private async getOrThrow(id: string): Promise<Tournament> {
@@ -390,6 +417,8 @@ export class TournamentsService {
 
   // Runs `create` under a row lock on the tournament so two registrations can't both pass the
   // capacity check (the old count-then-insert could overfill a tournament under concurrency).
+  // Paid entry (owner 2026-12-04): the registrant pays the whole entry (fee × players, or the flat
+  // team fee) from their WaveCoin balance in the same transaction — not enough balance, no team.
   private async registerLocked(
     tournamentId: string,
     userId: string,
@@ -402,6 +431,9 @@ export class TournamentsService {
       if (tournament.status !== TournamentStatus.Open) {
         throw new ForbiddenException('Registration is not open for this tournament');
       }
+      const fee = tournamentEntryTotal(tournament);
+      // The payer's row is locked before any insert takes a key-share lock on it (wallet/CLAUDE.md).
+      if (fee > 0) await this.wallet.lockAccount(userId, manager);
       const existing = await manager.findOne(TournamentRegistration, { where: { tournamentId, userId } });
       if (existing) throw new ForbiddenException('You are already registered for this tournament');
       const onTeam = await manager.findOne(TournamentTeamMember, { where: { tournamentId, userId } });
@@ -413,7 +445,14 @@ export class TournamentsService {
       try {
         const team = await create(manager, tournament);
         await manager.save(manager.create(TournamentRegistration, { tournamentId, userId, teamId: team.id }));
+        if (fee > 0) {
+          await this.wallet.debitForTournament(userId, team.id, fee, manager);
+          await manager.update(TournamentTeam, team.id, { paymentStatus: TournamentPaymentStatus.Paid, entryFeePaid: fee, paidAt: new Date() });
+        }
       } catch (err) {
+        if (err instanceof Error && err.message === 'INSUFFICIENT_BALANCE') {
+          throw new ForbiddenException('Insufficient WaveCoin balance for the entry fee');
+        }
         if ((err as { code?: string }).code === '23505') {
           const detail = String((err as { constraint?: string }).constraint ?? '');
           if (detail === 'UQ_tournament_team_members_user') throw new ConflictException('A player is already on a team in this tournament');
@@ -564,7 +603,7 @@ export class TournamentsService {
 
   // Round 10: a paid tournament needs both ticks from whoever registers; returns whether it's paid.
   private requirePaidConsents(tournament: Tournament, dto: { ageConsent?: boolean; rulesConsent?: boolean }): boolean {
-    if (!isPaidTournament(tournament.details)) return false;
+    if (!tournamentIsPaid(tournament)) return false;
     if (dto.ageConsent !== true || dto.rulesConsent !== true) {
       throw new BadRequestException('Paid tournaments: confirm you are 18+ and accept the tournament rules');
     }
@@ -621,8 +660,157 @@ export class TournamentsService {
       throw new ForbiddenException('The tournament has started — contact support to withdraw');
     }
     const team = await this.myTeamOrThrow(tournamentId, userId);
-    await this.teams.delete(team.id); // cascades to the registration row
+    let refunded = false;
+    await this.dataSource.transaction(async (manager) => {
+      const locked = await manager.findOne(TournamentTeam, { where: { id: team.id }, lock: { mode: 'pessimistic_write' } });
+      if (!locked) return;
+      refunded = await this.refundTeam(manager, locked);
+      await manager.delete(TournamentTeam, team.id); // cascades to the registration row
+    });
+    if (refunded) await this.notifyRefund(tournament, team);
     return { ok: true };
+  }
+
+  // --- Entry fee (owner 2026-12-04) ---
+
+  // Returns the captain's paid fee (exactly what was charged) and marks the team refunded. The
+  // caller holds the team row (locked or about to be deleted) inside `manager`'s transaction.
+  private async refundTeam(manager: EntityManager, team: TournamentTeam): Promise<boolean> {
+    if (team.paymentStatus !== TournamentPaymentStatus.Paid || !(Number(team.entryFeePaid) > 0)) return false;
+    await this.wallet.refundTournamentEntry(team.captainUserId, team.id, Number(team.entryFeePaid), manager);
+    await manager.update(TournamentTeam, team.id, { paymentStatus: TournamentPaymentStatus.Refunded });
+    team.paymentStatus = TournamentPaymentStatus.Refunded;
+    return true;
+  }
+
+  private async notifyRefund(tournament: Pick<Tournament, 'id' | 'name'>, team: Pick<TournamentTeam, 'id' | 'captainUserId' | 'entryFeePaid'>) {
+    try {
+      await this.notifications.emit(
+        team.captainUserId,
+        NotificationType.TournamentEntryRefunded,
+        'მონაწილეობის საფასური დაგიბრუნდა',
+        `${Number(team.entryFeePaid)} GEL დაგიბრუნდა ბალანსზე — ტურნირი „${tournament.name}“.`,
+        { tournamentId: tournament.id, teamId: team.id, link: '/wallet' },
+      );
+    } catch (err) {
+      this.logger.warn(`entry refund notification failed: ${(err as Error).message}`);
+    }
+  }
+
+  // The captain pays a team's outstanding entry fee (teams registered before fees were charged, or
+  // after staff set a fee). A team that waited only for the payment becomes verified again; a
+  // squad still waiting for staff stays pending and staff hear it is paid.
+  async payEntry(tournamentId: string, userId: string): Promise<PublicTournamentTeam> {
+    let verifiedNow = false;
+    let tournament!: Tournament;
+    await this.dataSource.transaction(async (manager) => {
+      const locked = await manager.findOne(Tournament, { where: { id: tournamentId }, lock: { mode: 'pessimistic_write' } });
+      if (!locked || locked.status === TournamentStatus.Draft) throw new NotFoundException('Tournament not found');
+      tournament = locked;
+      const team = await manager.findOne(TournamentTeam, { where: { tournamentId, captainUserId: userId }, lock: { mode: 'pessimistic_write' } });
+      if (!team) throw new NotFoundException('You have no team in this tournament');
+      if (team.paymentStatus !== TournamentPaymentStatus.Unpaid) throw new ConflictException('This team has no entry fee to pay');
+      if (team.status === TournamentTeamStatus.Rejected) throw new ConflictException('This team was rejected');
+      if (!REGISTRATION_EDITABLE.includes(locked.status)) throw new ForbiddenException('The tournament has started — contact support');
+      const fee = tournamentEntryTotal(locked);
+      await this.wallet.lockAccount(userId, manager);
+      if (fee > 0) {
+        try {
+          await this.wallet.debitForTournament(userId, team.id, fee, manager);
+        } catch (err) {
+          if (err instanceof Error && err.message === 'INSUFFICIENT_BALANCE') throw new ForbiddenException('Insufficient WaveCoin balance for the entry fee');
+          throw err;
+        }
+      }
+      verifiedNow = team.verifyOnPayment && team.status === TournamentTeamStatus.Pending;
+      await manager.update(TournamentTeam, team.id, {
+        paymentStatus: fee > 0 ? TournamentPaymentStatus.Paid : TournamentPaymentStatus.NotRequired,
+        entryFeePaid: fee > 0 ? fee : null,
+        paidAt: fee > 0 ? new Date() : null,
+        verifyOnPayment: false,
+        ...(verifiedNow ? { status: TournamentTeamStatus.Verified } : {}),
+      });
+    });
+    const team = await this.teams.findOneOrFail({ where: { tournamentId, captainUserId: userId }, relations: TEAM_RELATIONS });
+    if (verifiedNow) {
+      await this.notifier?.teamStatus(tournament, team.id, team.name, TournamentTeamStatus.Verified);
+    } else if (team.status === TournamentTeamStatus.Pending) {
+      await this.notifications.notifyStaff(
+        TOURNAMENT_MANAGEMENT_ROLES,
+        'გუნდმა გადაიხადა — დასადასტურებელია',
+        `გუნდმა „${team.name}“ გადაიხადა მონაწილეობის საფასური ტურნირზე „${tournament.name}“.`,
+        '/admin/tournaments',
+        `team-paid:${team.id}`,
+        { game: { area: 'tournaments', gameId: tournament.gameId } },
+      );
+    }
+    return this.toPublicTeam(team, true);
+  }
+
+  // The caller's unpaid entry fees (as captain) in tournaments still taking registrations — the
+  // login reminder and the hub read this.
+  async myPaymentsDue(userId: string): Promise<TournamentPaymentDue[]> {
+    const rows = await this.teams.find({
+      where: { captainUserId: userId, paymentStatus: TournamentPaymentStatus.Unpaid, tournament: { status: In(REGISTRATION_EDITABLE) } },
+      relations: { tournament: true },
+      order: { createdAt: 'ASC' },
+    });
+    return rows
+      .filter((t) => t.status !== TournamentTeamStatus.Rejected)
+      .map((t) => ({
+        tournamentId: t.tournamentId,
+        tournamentName: t.tournament.name,
+        teamId: t.id,
+        teamName: t.name,
+        amountGel: tournamentEntryTotal(t.tournament),
+        entryFeeGel: t.tournament.entryFeeGel ?? 0,
+        entryFeePer: t.tournament.entryFeePer ?? 'player',
+        teamSize: t.tournament.teamSize ?? 1,
+      }))
+      .filter((d) => d.amountGel > 0);
+  }
+
+  // Staff changed the fee (no team has paid yet): free → every team owes nothing again (and a team
+  // pending only for the payment is verified again); paid → every non-rejected team owes it and
+  // waits (pending) until its captain pays.
+  private async syncPaymentStatuses(tournament: Tournament, fee: number): Promise<void> {
+    const rows = await this.teams.find({ where: { tournamentId: tournament.id } });
+    const owing: TournamentTeam[] = [];
+    for (const team of rows) {
+      if (team.paymentStatus === TournamentPaymentStatus.Paid) continue;
+      if (fee <= 0) {
+        if (team.paymentStatus === TournamentPaymentStatus.NotRequired && !team.verifyOnPayment) continue;
+        const reverify = team.verifyOnPayment && team.status === TournamentTeamStatus.Pending;
+        await this.teams.update(team.id, {
+          paymentStatus: TournamentPaymentStatus.NotRequired,
+          verifyOnPayment: false,
+          ...(reverify ? { status: TournamentTeamStatus.Verified } : {}),
+        });
+        continue;
+      }
+      if (team.status === TournamentTeamStatus.Rejected) continue;
+      const verified = team.status === TournamentTeamStatus.Verified;
+      await this.teams.update(team.id, {
+        paymentStatus: TournamentPaymentStatus.Unpaid,
+        ...(verified ? { status: TournamentTeamStatus.Pending, verifyOnPayment: true } : {}),
+        ...((tournament.teamSize ?? 1) === 1 ? { verifyOnPayment: true } : {}),
+      });
+      if (team.paymentStatus !== TournamentPaymentStatus.Unpaid) owing.push(team);
+    }
+    if (tournament.status === TournamentStatus.Draft) return;
+    for (const team of owing) {
+      try {
+        await this.notifications.emit(
+          team.captainUserId,
+          NotificationType.TournamentPaymentDue,
+          'გადაიხადე მონაწილეობის საფასური',
+          `ტურნირზე „${tournament.name}“ მონაწილეობა ${fee} GEL ღირს. გუნდი „${team.name}“ მოლოდინშია გადახდამდე.`,
+          { tournamentId: tournament.id, teamId: team.id, link: `/tournaments/${tournament.id}` },
+        );
+      } catch (err) {
+        this.logger.warn(`payment-due notification failed: ${(err as Error).message}`);
+      }
+    }
   }
 
   // --- Teams ---
@@ -643,16 +831,33 @@ export class TournamentsService {
     return rows.map((row) => this.toPublicTeam(row, true));
   }
 
+  // Rejecting a paid team refunds its captain; a refunded team brought back owes the fee again; an
+  // unpaid team can't be verified (owner 2026-12-04: "without paying they can't be registered").
   async adminSetTeamStatus(tournamentId: string, teamId: string, status: TournamentTeamStatus): Promise<PublicTournamentTeam> {
-    const team = await this.teams.findOne({ where: { id: teamId, tournamentId }, relations: TEAM_RELATIONS });
-    if (!team) throw new NotFoundException('Team not found');
-    const before = team.status;
-    await this.teams.update(team.id, { status });
-    team.status = status;
-    if (before !== status) {
-      const tournament = await this.getOrThrow(tournamentId);
-      await this.notifier?.teamStatus(tournament, team.id, team.name, status);
-    }
+    const found = await this.teams.findOne({ where: { id: teamId, tournamentId } });
+    if (!found) throw new NotFoundException('Team not found');
+    const tournament = await this.getOrThrow(tournamentId);
+    const fee = tournamentEntryTotal(tournament);
+    let before = found.status;
+    let refunded = false;
+    await this.dataSource.transaction(async (manager) => {
+      const team = await manager.findOneOrFail(TournamentTeam, { where: { id: teamId }, lock: { mode: 'pessimistic_write' } });
+      before = team.status;
+      let paymentStatus = team.paymentStatus;
+      if (status === TournamentTeamStatus.Rejected) {
+        refunded = await this.refundTeam(manager, team);
+        paymentStatus = team.paymentStatus;
+      } else if (paymentStatus === TournamentPaymentStatus.Refunded || (paymentStatus === TournamentPaymentStatus.NotRequired && fee > 0)) {
+        paymentStatus = fee > 0 ? TournamentPaymentStatus.Unpaid : TournamentPaymentStatus.NotRequired;
+      }
+      if (status === TournamentTeamStatus.Verified && paymentStatus === TournamentPaymentStatus.Unpaid) {
+        throw new ConflictException('This team has not paid the entry fee yet');
+      }
+      await manager.update(TournamentTeam, team.id, { status, paymentStatus, ...(status === TournamentTeamStatus.Pending ? {} : { verifyOnPayment: false }) });
+    });
+    const team = await this.teams.findOneOrFail({ where: { id: teamId }, relations: TEAM_RELATIONS });
+    if (refunded) await this.notifyRefund(tournament, team);
+    if (before !== status) await this.notifier?.teamStatus(tournament, team.id, team.name, status);
     return this.toPublicTeam(team, true);
   }
 

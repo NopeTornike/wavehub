@@ -14,7 +14,7 @@ import type {
   TeamFinderSuggestion,
   TeamFinderTeam,
 } from '@wavehub/shared-types'
-import { ConsentKind, isPaidTournament, TEAM_FINDER_ROLES, TEAM_FINDER_SIZE, TournamentStatus } from '@wavehub/shared-types'
+import { ConsentKind, tournamentIsPaid, TEAM_FINDER_ROLES, TEAM_FINDER_SIZE, TournamentStatus } from '@wavehub/shared-types'
 import ConsentCheck from '../../components/ConsentCheck'
 import Layout from '../../components/Layout'
 import Avatar from '../../components/Avatar'
@@ -40,7 +40,8 @@ import { useAuthModal } from '../../lib/auth-modal'
 import { kaDateTime } from '../../lib/dates'
 import { useFeatures } from '../../lib/features'
 import { useShell } from '../../lib/shell'
-import { TIcon } from '../../lib/tournaments'
+import { entryFeeText, entryTotal, TIcon } from '../../lib/tournaments'
+import { gel } from '../../lib/money'
 import { pollWhileVisible } from '../../lib/visible-poll'
 
 // CS2 Team Finder (owner 2026-11-22). Three states on one page:
@@ -1039,6 +1040,8 @@ function MyTeamPanel({ me, team, onChange, onError }: { me: TeamFinderMe; team: 
 
 function TournamentRegister({ onError }: { onError: (t: string) => void }) {
   const { games } = useShell()
+  const { user, refresh } = useAuth()
+  const balance = user?.wavecoinBalance ?? 0
   const cs2 = games.find((g) => g.slug === 'cs2')
   const [list, setList] = useState<PublicTournamentSummary[] | null>(null)
   const [done, setDone] = useState<string[]>([])
@@ -1059,7 +1062,7 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
   }, [cs2])
 
   const register = (t: PublicTournamentSummary) => {
-    const paid = isPaidTournament(t.details)
+    const paid = tournamentIsPaid(t)
     if (paid && confirming !== t.id) {
       setConfirming(t.id)
       setAgeOk(false)
@@ -1071,6 +1074,8 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
       .then(() => {
         setDone((d) => [...d, t.id])
         setConfirming(null)
+        // Paid entry (owner 2026-12-04): the captain was charged — show the new balance.
+        if (entryTotal(t) > 0) void refresh()
       })
       .catch((err) => onError(errorMessage(err, 'რეგისტრაცია ვერ მოხერხდა.')))
   }
@@ -1097,7 +1102,7 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
                 </Link>
                 <small>
                   {t.teamCount}/{t.maxTeams} გუნდი{t.prize ? ` · ${t.prize}` : ''}
-                  {t.details.entryFee ? ` · ${t.details.entryFee}` : ''}
+                  {entryTotal(t) > 0 || t.details.entryFee ? ` · ${entryFeeText(t)}` : ''}
                 </small>
               </span>
               {done.includes(t.id) ? (
@@ -1105,7 +1110,7 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
                   დარეგისტრირებულია ✓
                 </Link>
               ) : (
-                <button type="button" className="tf-btn primary small" disabled={confirming === t.id && (!ageOk || !rulesOk)} onClick={() => void register(t)}>
+                <button type="button" className="tf-btn primary small" disabled={confirming === t.id && (!ageOk || !rulesOk || balance < entryTotal(t))} onClick={() => void register(t)}>
                   {confirming === t.id ? 'დადასტურება' : 'რეგისტრაცია'}
                 </button>
               )}
@@ -1113,6 +1118,13 @@ function TournamentRegister({ onError }: { onError: (t: string) => void }) {
                 <div className="tf-consents">
                   <ConsentCheck kind={ConsentKind.TournamentAge} checked={ageOk} onChange={setAgeOk} text="ვადასტურებ, რომ გუნდის ყველა წევრი არის 18 წლის ან უფროსი და აქვს ტურნირში მონაწილეობის კანონიერი უფლება." />
                   <ConsentCheck kind={ConsentKind.TournamentRules} checked={rulesOk} onChange={setRulesOk} />
+                  {entryTotal(t) > 0 && (
+                    <p className={`tf-fee${balance < entryTotal(t) ? ' is-short' : ''}`}>
+                      <b>{`მონაწილეობის საფასური: ${gel(entryTotal(t))} GEL`}</b>
+                      <span>{`ჩამოგეჭრება ბალანსიდან (ბალანსი: ${gel(balance)} GEL).`}</span>
+                      {balance < entryTotal(t) && <Link href={`/wallet?topup=${Math.ceil(entryTotal(t) - balance)}`}>ბალანსის შევსება</Link>}
+                    </p>
+                  )}
                 </div>
               )}
             </li>

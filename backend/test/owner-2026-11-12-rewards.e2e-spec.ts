@@ -1,4 +1,4 @@
-import { addDays, levelFor, RewardsService, streakFrom, tbilisiDay, weekStartOf } from '../src/rewards/rewards.service';
+import { addDays, addMonths, levelFor, nextPeriod, RewardsService, streakFrom, tbilisiDay, weekStartOf } from '../src/rewards/rewards.service';
 import { assertConserved, buyItem } from './flows';
 import { createApp, credit, E2eApp, makeAdmin, registerUser, TestUser } from './helpers';
 
@@ -23,6 +23,10 @@ describe('rewards hub (e2e)', () => {
   it('calendar helpers', () => {
     expect(weekStartOf('2026-11-12')).toBe('2026-11-09'); // Thursday → Monday
     expect(weekStartOf('2026-11-09')).toBe('2026-11-09');
+    // Leaderboard periods (owner 2026-12-04): a calendar month after the previous one ends.
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+    expect(nextPeriod('2027-01-25')).toEqual({ start: '2027-01-26', end: '2027-02-25' });
+    expect(nextPeriod('2027-02-25')).toEqual({ start: '2027-02-26', end: '2027-03-25' });
     expect(levelFor(0)).toMatchObject({ level: 1, nextLevelAt: 100 });
     expect(levelFor(350)).toMatchObject({ level: 3, levelFloor: 300, nextLevelAt: 600 });
     expect(streakFrom(['2026-11-12', '2026-11-11', '2026-11-09'], '2026-11-12')).toEqual({ days: 2, todayDone: true });
@@ -98,18 +102,29 @@ describe('rewards hub (e2e)', () => {
     for (const place of [1, 2, 3]) {
       expect((await admin.client.post(`/admin/rewards/prizes/${place}`, { title: `Prize ${place}`, description: `${place} place` })).status).toBe(200);
     }
-    // Last week's XP for three players (backdated), plus a staff member with more who must not win.
-    const lastWeek = addDays(weekStartOf(today), -7);
+    // A finished leaderboard period with XP for three players (backdated), plus a staff member with
+    // more who must not win. Periods other specs left ended are settled out of the way first.
+    await ctx.dataSource.query(`UPDATE reward_periods SET "finalizedAt" = now() WHERE "endDay" < $1::date`, [today]);
+    const lastWeek = '2026-10-01';
+    await ctx.dataSource.query(`INSERT INTO reward_periods ("startDay", "endDay") VALUES ($1, '2026-10-31') ON CONFLICT ("startDay") DO UPDATE SET "finalizedAt" = NULL`, [lastWeek]);
     const [a, b, c] = await Promise.all(['rwwa', 'rwwb', 'rwwc'].map((p) => registerUser(ctx, p)));
-    const at = `${addDays(lastWeek, 2)}T10:00:00Z`;
+    const at = `2026-10-10T10:00:00Z`;
     for (const [u, amount] of [[a, 900], [b, 700], [c, 500], [admin, 5000]] as const) {
       await ctx.dataSource.query(`INSERT INTO reward_xp ("userId", key, title, xp, "createdAt") VALUES ($1, $2, 'seed', $3, $4)`, [u.id, `seed:${lastWeek}`, amount, at]);
     }
-    expect((await admin.client.post('/admin/rewards/finalize', { weekStart: today === weekStartOf(today) ? addDays(today, 1) : today })).status).toBe(400);
-    const fin = await admin.client.post('/admin/rewards/finalize', { weekStart: lastWeek });
+    const current = (await admin.client.get('/admin/rewards')).body.period;
+    expect(current.end >= today).toBe(true);
+    expect((await admin.client.post('/admin/rewards/finalize', { periodStart: current.start })).status).toBe(400); // still running
+    expect((await admin.client.post('/admin/rewards/finalize', { periodStart: '1999-01-01' })).status).toBe(404);
+    const fin = await admin.client.post('/admin/rewards/finalize', { periodStart: lastWeek });
     expect(fin.body).toEqual({ created: 3 });
-    expect((await admin.client.post('/admin/rewards/finalize', { weekStart: lastWeek })).body).toEqual({ created: 0 });
-    expect(await ctx.app.get(RewardsService).finalizeLastWeek()).toBe(0);
+    expect((await admin.client.post('/admin/rewards/finalize', { periodStart: lastWeek })).body).toEqual({ created: 0 });
+    expect(await ctx.app.get(RewardsService).finalizeEndedPeriods()).toBe(0);
+    // Staff move the running period's last day; a past day is refused.
+    expect((await admin.client.post('/admin/rewards/settings', { periodEnd: addDays(today, -1) })).status).toBe(400);
+    expect((await admin.client.post('/admin/rewards/settings', { periodEnd: addDays(current.end, 3) })).status).toBe(200);
+    expect((await a.client.get('/rewards/hub')).body).toMatchObject({ periodStart: current.start, periodEnd: addDays(current.end, 3) });
+    expect((await admin.client.post('/admin/rewards/settings', { periodEnd: current.end })).status).toBe(200);
 
     const winA = (await a.client.get('/rewards/hub')).body.wins[0];
     expect(winA).toMatchObject({ place: 1, xp: 900, openedAt: null, prize: { title: 'Prize 1' } });

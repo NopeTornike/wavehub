@@ -172,7 +172,7 @@ function PrizeOpener({ win, onClose, onOpened }: { win: RewardWinView; onClose: 
         <button type="button" className="uh-close" onClick={onClose} aria-label="დახურვა">
           ×
         </button>
-        <p className="uh-opener-kicker">კვირის Top {win.place} · {kaDayMonth(new Date(`${win.weekStart}T12:00:00Z`))}-ის კვირა</p>
+        <p className="uh-opener-kicker">{`Top ${win.place} · ${kaDayMonth(win.weekStart)} – ${kaDayMonth(win.periodEnd ?? win.weekStart)}`}</p>
         <div className="uh-opener-stage">
           <span className="uh-rays" aria-hidden="true"></span>
           <RewardChest open={stage === 'open'} place={win.place} className="uh-opener-chest" />
@@ -247,9 +247,11 @@ export default function UserHubPage() {
 
   const left = hub ? Math.max(0, Date.parse(hub.resetsAt) - now) : 0
   const resets = `${pad(Math.floor(left / 3_600_000))}:${pad(Math.floor((left % 3_600_000) / 60_000))}:${pad(Math.floor((left % 60_000) / 1000))}`
-  const weekLeft = hub ? Math.max(0, Date.parse(hub.weekEndsAt) - now) : 0
-  const weekDays = Math.floor(weekLeft / 86_400_000)
-  const weekHours = Math.floor((weekLeft % 86_400_000) / 3_600_000)
+  // The leaderboard competition (owner 2026-12-04: a month long — the first one through 25 January).
+  const periodEnd = hub?.periodEnd ?? hub?.weekStart ?? ''
+  const periodLeft = hub ? Math.max(0, Date.parse(hub.periodEndsAt ?? hub.weekEndsAt) - now) : 0
+  const periodDays = Math.floor(periodLeft / 86_400_000)
+  const periodHours = Math.floor((periodLeft % 86_400_000) / 3_600_000)
 
   const hero = (
     <section className="uh-hero" id="overview">
@@ -257,7 +259,7 @@ export default function UserHubPage() {
         <h1>
           User <em>Hub</em>
         </h1>
-        <p>შეასრულე დავალებები, დააგროვე XP, აიწიე Level და მოიგე კვირის პრიზები.</p>
+        <p>შეასრულე დავალებები, დააგროვე XP, აიწიე Level და მოიგე სეზონის პრიზები.</p>
       </div>
       <RewardChest className="uh-hero-chest" />
     </section>
@@ -306,7 +308,7 @@ export default function UserHubPage() {
                 <i style={{ width: `${pct}%` }}></i>
               </span>
               <span className="uh-week-xp">
-                ამ კვირაში: <b>{fmt(hub.xp.week)} XP</b>
+                ამ სეზონში: <b>{fmt(hub.xp.period ?? hub.xp.week)} XP</b>
                 {hub.me.place && <> · #{hub.me.place}</>}
               </span>
               <nav className="uh-nav" aria-label="User Hub">
@@ -421,13 +423,11 @@ export default function UserHubPage() {
                 <Icon name="bars" className="uh-head-icon" />
                 <span>
                   <h2>Community Leaderboard</h2>
-                  <small>
-                    ამ კვირის Top 10 · დასრულებამდე {weekDays} დღე {weekHours} სთ
-                  </small>
+                  <small>{`Top 10 · ბოლო დღე: ${kaDayMonth(periodEnd)} · დარჩა ${periodDays} დღე ${periodHours} სთ`}</small>
                 </span>
               </header>
               {hub.leaderboard.length === 0 ? (
-                <p className="uh-empty">ამ კვირაში XP ჯერ არავის აქვს — იყავი პირველი!</p>
+                <p className="uh-empty">ამ სეზონში XP ჯერ არავის აქვს — იყავი პირველი!</p>
               ) : (
                 <ol className="uh-leaders">
                   {hub.leaderboard.map((r) => {
@@ -459,8 +459,8 @@ export default function UserHubPage() {
               <header className="uh-card-head">
                 <Icon name="gift" className="uh-head-icon" />
                 <span>
-                  <h2>Weekly Rewards</h2>
-                  <small>კვირის ბოლოს Top 3 იღებს პრიზის ყუთს. კვირა ორშაბათიდან კვირამდეა (თბილისის დროით).</small>
+                  <h2>Season Rewards</h2>
+                  <small>{`სეზონის ბოლოს Top 3 იღებს პრიზის ყუთს. ბოლო დღე: ${kaDayMonth(periodEnd)} (თბილისის დროით).`}</small>
                 </span>
               </header>
               {pendingWins.length > 0 && (
@@ -477,7 +477,7 @@ export default function UserHubPage() {
                 </div>
               )}
               {hub.prizes.length === 0 ? (
-                <p className="uh-empty">ამ კვირის პრიზები მალე გამოცხადდება.</p>
+                <p className="uh-empty">ამ სეზონის პრიზები მალე გამოცხადდება.</p>
               ) : (
                 <ul className="uh-prizes">
                   {hub.prizes.map((p) => (

@@ -61,6 +61,12 @@ export class RewardSettingsDto {
   @IsOptional()
   @IsBoolean()
   enabled?: boolean;
+
+  // The running leaderboard period's last day, YYYY-MM-DD (Tbilisi), today or later.
+  @IsOptional()
+  @IsString()
+  @Length(10, 10)
+  periodEnd?: string;
 }
 
 export class RewardVisitDto {
@@ -74,8 +80,10 @@ export class RewardDeliveredDto {
 }
 
 export class RewardFinalizeDto {
-  // Monday of the week to settle, YYYY-MM-DD (Tbilisi).
+  // First day of the ended leaderboard period to settle, YYYY-MM-DD (Tbilisi). Omitted = every
+  // ended period not settled yet.
+  @IsOptional()
   @IsString()
   @Length(10, 10)
-  weekStart!: string;
+  periodStart?: string;
 }

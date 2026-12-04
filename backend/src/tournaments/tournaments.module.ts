@@ -18,9 +18,10 @@ import { TournamentsController } from './tournaments.controller';
 import { AuthModule } from '../auth/auth.module';
 import { AdminModule } from '../admin/admin.module';
 import { StorageModule } from '../storage/storage.module';
+import { WalletModule } from '../wallet/wallet.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Tournament, TournamentRegistration, TournamentTeam, TournamentTeamMember, TournamentMatch, TournamentMatchResult, TournamentLeaderboardEntry, Game, User]), AuthModule, SettingsModule, AdminModule, StorageModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([Tournament, TournamentRegistration, TournamentTeam, TournamentTeamMember, TournamentMatch, TournamentMatchResult, TournamentLeaderboardEntry, Game, User]), AuthModule, SettingsModule, AdminModule, StorageModule, NotificationsModule, WalletModule],
   controllers: [TournamentsController],
   providers: [TournamentsService, TournamentNotifier, TournamentLeaderboardService],
   exports: [TournamentsService],

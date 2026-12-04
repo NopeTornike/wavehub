@@ -51,10 +51,12 @@ export async function assertConserved(ctx: E2eApp): Promise<void> {
   const orderFees = await q(`SELECT COALESCE(SUM("buyerTotalWaveCoin" - "sellerPayoutWaveCoin"),0) v FROM orders WHERE status = 'completed'`);
   const sessEscrow = await q(`SELECT COALESCE(SUM("priceWaveCoin"),0) v FROM coaching_sessions WHERE status IN ('scheduled','in_progress','awaiting_confirmation','disputed')`);
   const sessFees = await q(`SELECT COALESCE(SUM("priceWaveCoin" - "coachPayoutWaveCoin"),0) v FROM coaching_sessions WHERE status = 'completed'`);
+  // Tournament entry fees (2026-12-04): what captains paid minus what was refunded stays with WaveHub.
+  const tournamentNet = await q(`SELECT COALESCE(SUM("amountWaveCoin"),0) v FROM wallet_ledger_entries WHERE type IN ('tournament_entry','tournament_refund')`);
   // Amounts carry tetri since buyer fees are exact — compare in whole tetri so float noise in the JS
   // sum can't mask (or fake) a real one-tetri leak.
   const tetri = (v: number) => Math.round(v * 100);
-  expect(tetri(balances)).toBe(tetri(topups + adjustments + withdrawalNet - orderEscrow - orderFees - sessEscrow - sessFees));
+  expect(tetri(balances)).toBe(tetri(topups + adjustments + withdrawalNet + tournamentNet - orderEscrow - orderFees - sessEscrow - sessFees));
 }
 
 // Coaching lifecycle v2: move a booked session's time to "now" (so the start can be confirmed),

@@ -127,6 +127,22 @@ export class TournamentsController {
     return this.tournaments.withdraw(id, userId);
   }
 
+  // Paid entry (owner 2026-12-04): the captain pays a team's outstanding entry fee.
+  @Post('tournaments/:id/teams/mine/pay')
+  @HttpCode(HttpStatus.OK)
+  @Throttle(CREATE_THROTTLE)
+  @UseGuards(AuthGuard, VerifiedEmailGuard)
+  payEntry(@CurrentUserId() userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.tournaments.payEntry(id, userId);
+  }
+
+  // The caller's unpaid entry fees as captain (the login reminder).
+  @Get('me/tournament-payments')
+  @UseGuards(AuthGuard)
+  myTournamentPayments(@CurrentUserId() userId: string) {
+    return this.tournaments.myPaymentsDue(userId);
+  }
+
   // The caller's registrations (with team) and their teams' matches — My Tournaments / Hub.
   @Get('me/tournaments')
   @UseGuards(AuthGuard)

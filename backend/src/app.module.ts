@@ -55,6 +55,7 @@ import { CoachFavorite } from './coaching/coach-favorite.entity';
 import { CoachingPackage } from './coaching/coaching-package.entity';
 import { PromoCode, PromoRedemption } from './marketing/promo-code.entity';
 import { Banner } from './marketing/banner.entity';
+import { HomeSection, HomeServiceCard } from './marketing/home-card.entity';
 import { UiTranslation } from './translations/ui-translation.entity';
 import { TranslationsModule } from './translations/translations.module';
 import { MarketingModule } from './marketing/marketing.module';
@@ -149,6 +150,8 @@ import { SubscriptionChargeAttempt } from './subscriptions/subscription-charge-a
         PromoCode,
         PromoRedemption,
         Banner,
+        HomeServiceCard,
+        HomeSection,
         UiTranslation,
         UserReport,
         UserStaffNote,

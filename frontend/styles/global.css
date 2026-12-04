@@ -23453,26 +23453,6 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 /* Owner 2026-11-08 — product page: the wallet's Bank of Georgia top-up card when the balance is
    short (BogTopUpButton), a BOG strip under the buy button, the sale price (struck "was" price +
    discount), and the open review form. */
-.bog-topup { display: grid; gap: 12px; margin: 4px 0 10px; border: 1.5px solid rgba(255, 106, 61, .75); border-radius: 16px; background: radial-gradient(120% 80% at 0% 0%, rgba(255, 47, 143, .14), transparent 55%), radial-gradient(120% 80% at 100% 100%, rgba(255, 120, 40, .12), transparent 55%), #0b0812; box-shadow: 0 0 0 1px rgba(255, 47, 143, .18), 0 0 24px rgba(255, 90, 60, .2); padding: 16px; }
-.bog-topup-head { display: flex; align-items: center; gap: 12px; }
-.bog-topup-plus { flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center; border: 1.5px solid #ff2f8f; border-radius: 50%; color: #ff2f8f; background: rgba(255, 47, 143, .08); font-size: 24px; box-shadow: 0 0 12px rgba(255, 47, 143, .3); }
-.bog-topup-title { display: grid; gap: 2px; min-width: 0; }
-.bog-topup-title strong { color: #fff; font-size: 17px; font-weight: 800; }
-.bog-topup-title small { color: #c9c4d6; font-size: 12px; }
-.bog-topup-rows { display: grid; gap: 6px; margin: 0; }
-.bog-topup-rows div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-.bog-topup-rows dt { color: #c9c4d6; }
-.bog-topup-rows dd { margin: 0; color: #fff; font-weight: 700; }
-.bog-topup-total { display: flex; align-items: center; justify-content: space-between; border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; background: #08060e; padding: 12px 14px; }
-.bog-topup-total span { color: #c9c4d6; font-size: 13px; }
-.bog-topup-total strong { color: #fff; font-size: 22px; font-weight: 900; }
-.bog-topup-button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(90deg, #ff1f8e, #ff7a33); font-size: 16px; font-weight: 800; cursor: pointer; padding: 0 16px; box-shadow: 0 8px 22px rgba(255, 60, 110, .3); }
-.bog-topup-button:disabled { opacity: .7; cursor: wait; }
-.bog-topup-button b { margin-left: auto; font-size: 22px; font-weight: 400; }
-.bog-topup-button .bog-checkout-brand { flex: 1 1 auto; min-width: 0; margin: 0; justify-content: center; }
-.bog-topup-button .bog-checkout-brand > span { white-space: nowrap; }
-.bog-topup-note { display: flex; align-items: center; gap: 10px; margin: 0; border: 1px solid rgba(255, 122, 51, .6); border-radius: 10px; color: #f1ece6; background: rgba(255, 106, 40, .08); padding: 10px 12px; font-size: 12px; line-height: 1.4; }
-.bog-topup-note svg { flex: 0 0 24px; width: 24px; height: 24px; fill: none; stroke: #ff7a33; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .bog-paystrip { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 0; color: #a9a3b8; font-size: 12px; }
 .bog-paystrip img { height: 18px; width: auto; padding: 3px 7px; border-radius: 5px; background: #fff; object-fit: contain; }
 
@@ -23668,7 +23648,7 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .ld-checkout .detail-buy-button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 16px 34px rgba(255, 47, 143, .42); }
 .ld-checkout .detail-buy-button:disabled { opacity: .55; box-shadow: none; }
 .detail-buy-icon { width: 21px; height: 21px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ld-checkout .bog-topup { margin: 0; }
+.ld-checkout .tu-card { margin: 0; }
 
 .ld-paywith { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: rgba(255, 255, 255, .03); padding: 10px 12px; }
 .ld-paywith-balance { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -25804,15 +25784,6 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 
 /* BOG top-up (owner round 10: "the pay button and its secure box look bad"): one clean row — label,
    the bank's white logo tag, arrow — and a compact note whose size no page rule can inflate. */
-.bog-topup .bog-topup-button { justify-content: space-between; gap: 10px; min-height: 54px; padding: 0 14px 0 18px; border-radius: 12px; font-size: 16px; line-height: 1; }
-.bog-topup .bog-topup-button .bog-checkout-brand { flex: 1 1 auto; justify-content: flex-start; gap: 12px; }
-.bog-topup .bog-topup-button .bog-checkout-brand > span { font-size: 16px; font-weight: 800; letter-spacing: .01em; }
-.bog-topup .bog-topup-button .bog-checkout-brand img { width: auto; max-width: 128px; height: 20px; padding: 5px 10px; border-radius: 8px; background: #fff; object-fit: contain; }
-.bog-topup .bog-topup-button b { margin-left: 0; font-size: 20px; }
-.bog-topup .bog-topup-note { align-items: flex-start; gap: 9px; padding: 10px 12px; border-color: rgba(255, 122, 51, .4); border-radius: 12px; }
-.bog-topup .bog-topup-note span, .bog-topup .bog-topup-note { font-size: 12.5px !important; line-height: 1.45 !important; font-weight: 500; }
-.bog-topup .bog-topup-note svg { flex-basis: 20px; width: 20px; height: 20px; margin-top: 1px; }
-@media (max-width: 380px) { .bog-topup .bog-topup-button .bog-checkout-brand img { max-width: 104px; height: 18px; padding: 4px 8px; } .bog-topup .bog-topup-button .bog-checkout-brand > span { font-size: 15px; } }
 /* The "pay with" strip under the Buy button: the bank tag the same size as the wallet line. */
 .ld-paywith-bog img { width: auto; max-width: 120px; height: 18px; padding: 4px 9px; border-radius: 7px; background: #fff; object-fit: contain; }
 .home-steam-section[hidden] { display: none !important; }
@@ -26349,3 +26320,297 @@ main :is(h1, h2, h3, h4, p, li, dd, dt, blockquote) { overflow-wrap: break-word;
 .turnstile-box { display: flex; justify-content: center; width: 100%; min-width: 0; }
 .turnstile-box:empty { display: none; }
 .turnstile-box iframe { max-width: 100%; }
+
+/* ── Paid tournament entry (owner 2026-12-04) ─────────────────────────────────────────────────
+   Registration fee box (.tr-fee), the "fee unpaid" block on the registered card (.wt-mine-due),
+   the after-login reminder (.tpg-*), the admin payment chip (.to-pay-*), Team Finder (.tf-fee). */
+.tr-fee { display: grid; gap: 12px; margin: 14px 0 4px; padding: 16px; border: 1px solid rgba(255, 47, 143, .38); border-radius: 18px; background: radial-gradient(120% 90% at 0% 0%, rgba(255, 47, 143, .14), transparent 60%), radial-gradient(120% 90% at 100% 100%, rgba(143, 69, 255, .14), transparent 60%), #0f0a1c; }
+.tr-fee.is-short { border-color: rgba(255, 140, 60, .55); }
+.tr-fee-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.tr-fee-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, var(--pink), var(--violet)); color: #fff; }
+.tr-fee-icon svg { width: 22px; height: 22px; }
+.tr-fee-head > span:not(.tr-fee-icon) { display: grid; gap: 2px; min-width: 0; }
+.tr-fee-head strong { color: #fff; font-size: 15px; }
+.tr-fee-head small { color: #b9b0cf; font-size: 13px; }
+.tr-fee-head > b { color: #fff; font-size: 22px; font-weight: 800; white-space: nowrap; }
+.tr-fee-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tr-fee-rows > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.tr-fee-rows dt { color: #a99fc2; font-size: 12px; }
+.tr-fee-rows dd { margin: 0; color: #fff; font-size: 16px; font-weight: 700; }
+.tr-fee-rows dd.is-negative { color: #ff9a6b; }
+.tr-fee-note { margin: 0; color: #b9b0cf; font-size: 13px; line-height: 1.5; }
+.tr-fee .tu-card { margin: 0; }
+@media (max-width: 420px) {
+  .tr-fee { padding: 14px; }
+  .tr-fee-head { grid-template-columns: 38px minmax(0, 1fr); }
+  .tr-fee-icon { width: 38px; height: 38px; border-radius: 12px; }
+  .tr-fee-head > b { grid-column: 1 / -1; font-size: 20px; }
+}
+
+.wt-mine-due { display: grid; gap: 12px; margin: 4px 0 14px; padding: 14px 16px; border: 1px solid rgba(255, 170, 60, .5); border-radius: 16px; background: rgba(255, 150, 40, .08); }
+.wt-mine-due-copy { display: grid; gap: 4px; }
+.wt-mine-due-copy strong { color: #ffc27a; font-size: 15px; }
+.wt-mine-due-copy small { color: #e7ddcc; font-size: 13px; line-height: 1.5; }
+.wt-mine-pay { min-height: 48px; border: 0; border-radius: 14px; background: linear-gradient(135deg, var(--pink), var(--violet)); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; }
+.wt-mine-pay:disabled { opacity: .55; cursor: not-allowed; }
+.wt-mine-due .tr-fee { margin: 0; }
+
+.tpg-modal { width: min(560px, 100%); }
+.tpg-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: linear-gradient(135deg, var(--pink), var(--violet)); box-shadow: 0 10px 30px rgba(255, 47, 143, .35); }
+.tpg-icon svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tpg-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tpg-item { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 16px; background: rgba(255, 255, 255, .03); }
+.tpg-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tpg-item-head > span { display: grid; gap: 2px; min-width: 0; }
+.tpg-item-head a { color: #fff; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.tpg-item-head small { color: #b9b0cf; }
+.tpg-item-head > b { color: #fff; font-size: 20px; white-space: nowrap; }
+.tpg-breakdown { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #a99fc2; font-size: 13px; }
+.tpg-item .tu-card { margin: 0; }
+.tpg-later { justify-self: center; min-height: 40px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; background: transparent; color: #d9d2ea; font-size: 14px; cursor: pointer; }
+.tpg-later:hover { border-color: rgba(255, 255, 255, .32); color: #fff; }
+
+.to-pay { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; vertical-align: middle; }
+.to-pay-unpaid { background: rgba(255, 150, 40, .16); color: #ffb35c; }
+.to-pay-paid { background: rgba(40, 200, 120, .16); color: #5be3a0; }
+.to-pay-refunded { background: rgba(160, 160, 190, .16); color: #c9c4d9; }
+
+.tf-fee { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0 0; color: #d9d2ea; font-size: 13px; line-height: 1.5; }
+.tf-fee.is-short { color: #ffb35c; }
+.tf-fee a { color: #ff7ab8; }
+
+/* Lightbox arrows (owner 2026-12-04): "the left / right icons must be bigger and colourful like our
+   website" — 64px pink → violet gradient circles with a glow (52px on phones), drawn chevrons; the
+   close button and counter follow the same accent. */
+.lightbox-nav { display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 2px solid rgba(255, 255, 255, .28); background: linear-gradient(135deg, var(--pink) 0%, var(--violet) 100%); box-shadow: 0 10px 30px rgba(255, 47, 143, .38), 0 0 0 6px rgba(143, 69, 255, .16); transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.lightbox-nav svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lightbox-nav.prev { left: max(16px, 2vw); }
+.lightbox-nav.next { right: max(16px, 2vw); }
+.lightbox-nav:hover { transform: translateY(-50%) scale(1.08); filter: brightness(1.1); box-shadow: 0 14px 38px rgba(255, 47, 143, .5), 0 0 0 8px rgba(143, 69, 255, .22); }
+.lightbox-nav:active { transform: translateY(-50%) scale(.96); }
+.lightbox-nav:focus-visible, .lightbox-close:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.lightbox-close { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255, 91, 179, .5); background: rgba(15, 17, 30, .9); box-shadow: 0 6px 20px rgba(255, 47, 143, .25); }
+.lightbox-close svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+.lightbox-close:hover { background: linear-gradient(135deg, var(--pink), var(--violet)); }
+.lightbox-count { padding: 6px 14px; border: 1px solid rgba(255, 91, 179, .4); font-weight: 700; letter-spacing: .02em; }
+@media (max-width: 620px) {
+  .lightbox-nav { width: 52px; height: 52px; box-shadow: 0 8px 22px rgba(255, 47, 143, .4), 0 0 0 4px rgba(143, 69, 255, .18); }
+  .lightbox-nav svg { width: 26px; height: 26px; }
+  .lightbox-nav.prev { left: 10px; }
+  .lightbox-nav.next { right: 10px; }
+}
+@media (hover: none) {
+  .lightbox-nav:hover { transform: translateY(-50%); filter: none; }
+}
+
+/* Top-up cards (owner 2026-12-04: "the BOG payment card where the amount and bank logos are needs a
+   redesign — it should work perfectly on every device"). One look for the wallet card (`.tu-wallet`,
+   lays itself out by its own width with a container query: head + bank badge, amount stepper + quick
+   amounts, total + pay) and the compact card on product / tournament / payment-reminder screens
+   (`.tu-compact`, BogTopUpButton). The bank appears once, as its official logo on a white tag. */
+.tu-card { position: relative; overflow: hidden; border: 1px solid rgba(255, 122, 51, .42); border-radius: 20px; background: radial-gradient(90% 120% at 0% 0%, rgba(255, 47, 143, .13), transparent 60%), radial-gradient(90% 120% at 100% 100%, rgba(255, 122, 51, .1), transparent 60%), #0b0a14; box-shadow: 0 18px 40px rgba(0, 0, 0, .32); padding: 22px; color: var(--text); }
+.tu-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--pink), #ff7a33); }
+.tu-wallet { container: topup / inline-size; margin: 0 0 18px; }
+.tu-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "bank" "pick" "checkout"; gap: 18px; }
+/* Areas only inside the wallet layout: in the compact card (no template) a named area would add implicit columns. */
+.tu-layout > .tu-head { grid-area: head; }
+.tu-layout > .tu-bank { grid-area: bank; }
+.tu-layout > .tu-pick { grid-area: pick; }
+.tu-layout > .tu-checkout { grid-area: checkout; }
+.tu-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tu-icon { flex: 0 0 48px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(135deg, var(--pink), #ff7a33); box-shadow: 0 8px 20px rgba(255, 47, 143, .32); }
+.tu-icon svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tu-title { min-width: 0; display: grid; gap: 4px; }
+.tu-title h2, .tu-title strong { margin: 0; color: #fff; font-size: 20px; font-weight: 800; line-height: 1.2; letter-spacing: 0; }
+.tu-title p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.tu-bank { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: rgba(255, 255, 255, .03); padding: 7px 12px 7px 7px; }
+.tu-bank-logo { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; border-radius: 9px; background: #fff; padding: 6px 10px; }
+.tu-bank-logo img { display: block; width: auto; max-width: 100%; height: 22px; object-fit: contain; }
+.tu-bank-safe { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; color: #7ee2a8; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.tu-bank-safe svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tu-pick { display: grid; gap: 10px; min-width: 0; }
+.tu-label { color: var(--muted); font-size: 13px; font-weight: 700; }
+.tu-pick-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tu-stepper { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 6px; height: 58px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: #07060d; padding: 6px; }
+.tu-stepper:focus-within { border-color: rgba(255, 91, 179, .6); box-shadow: 0 0 0 3px rgba(255, 47, 143, .15); }
+.tu-stepper button { height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgba(255, 47, 143, .14); cursor: pointer; transition: background .15s ease; }
+.tu-stepper button:hover { background: rgba(255, 47, 143, .28); }
+.tu-stepper button svg { width: 20px; height: 20px; fill: none; stroke: #ff7cc0; stroke-width: 2.6; stroke-linecap: round; }
+.tu-stepper input { width: 100%; min-width: 0; height: 44px; border: 0; outline: none; box-shadow: none; background: transparent; color: #fff; font: inherit; font-size: 24px; font-weight: 900; text-align: center; padding: 0; -moz-appearance: textfield; appearance: textfield; }
+.tu-stepper input::-webkit-outer-spin-button, .tu-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tu-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tu-quick button { min-width: 0; min-height: 46px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; background: rgba(255, 255, 255, .04); color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.tu-quick button:hover { border-color: rgba(255, 91, 179, .55); }
+.tu-quick button.active { border-color: transparent; background: linear-gradient(135deg, var(--pink), #ff7a33); box-shadow: 0 6px 16px rgba(255, 47, 143, .3); }
+.tu-checkout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 18px; }
+.tu-total { flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.tu-total span { color: var(--muted); font-size: 14px; font-weight: 700; }
+.tu-total strong { color: #fff; font-size: 26px; font-weight: 900; line-height: 1.1; }
+.tu-pay { flex: 1 1 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; border: 0; border-radius: 14px; background: linear-gradient(90deg, var(--pink), #ff7a33); color: #fff; font-size: 16px; font-weight: 800; line-height: 1.2; cursor: pointer; padding: 0 18px; box-shadow: 0 10px 24px rgba(255, 60, 110, .3); transition: transform .15s ease, filter .15s ease; }
+.tu-pay svg { flex: 0 0 20px; width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tu-pay:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+.tu-pay:disabled { opacity: .7; cursor: wait; }
+.tu-pay:focus-visible, .tu-quick button:focus-visible, .tu-stepper button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tu-status { grid-column: 1 / -1; margin: 0; }
+.tu-status:empty { display: none; }
+@container topup (min-width: 620px) {
+  .tu-layout { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head bank" "pick pick" "checkout checkout"; column-gap: 24px; }
+  .tu-bank { justify-self: end; }
+  .tu-pick-row { grid-template-columns: minmax(200px, 1fr) minmax(0, 1.5fr); align-items: center; }
+  .tu-total { flex: 0 1 auto; justify-content: flex-start; }
+  .tu-pay { flex: 0 0 auto; min-width: 280px; }
+  .tu-bank-logo img { height: 26px; }
+}
+@media (max-width: 620px) {
+  .tu-card { padding: 18px; border-radius: 18px; }
+  .tu-quick { gap: 6px; }
+  .tu-quick button { font-size: 13.5px; }
+}
+@container topup (max-width: 270px) {
+  .tu-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tu-bank-safe { font-size: 11.5px; }
+  .tu-bank-logo img { height: 18px; }
+}
+/* Compact card (BogTopUpButton): always one column, sized for a buy panel or a modal. */
+.tu-compact { display: grid; gap: 12px; margin: 4px 0 10px; border-radius: 16px; padding: 18px 16px 16px; }
+.tu-compact .tu-icon { flex-basis: 42px; width: 42px; height: 42px; border-radius: 12px; }
+.tu-compact .tu-icon svg { width: 22px; height: 22px; }
+.tu-compact .tu-title strong { font-size: 17px; }
+.tu-compact .tu-title p { font-size: 12.5px; }
+.tu-rows { display: grid; gap: 8px; margin: 0; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: #07060d; padding: 12px 14px; }
+.tu-rows div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.tu-rows dt { color: var(--muted); font-size: 13px; }
+.tu-rows dd { margin: 0; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tu-rows .tu-rows-total:not(:first-child) { border-top: 1px dashed rgba(255, 255, 255, .12); padding-top: 9px; }
+.tu-rows .tu-rows-total dt { color: #fff; font-weight: 700; }
+.tu-rows .tu-rows-total dd { font-size: 20px; font-weight: 900; }
+.tu-compact .tu-pay { min-height: 52px; font-size: 15.5px; }
+.tu-compact .tu-bank-logo img { height: 19px; }
+.tu-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* Product page actions + stat tiles (owner 2026-12-04: "not good on responsive and doesn't look
+   symmetrical"). Every action is the same button: 46px, 12px radius, icon + label centred, two per
+   row with a lone last one spanning the row; admin edit keeps its gold accent and "report" a muted
+   red one, but neither changes shape. The four stat tiles share one row height (icon + value, label,
+   chip pinned to the bottom) so the 2×2 grid stays square whatever the texts are. */
+.detail-secondary-actions.ld-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.ld-actions .ld-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 46px; margin: 0; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(255, 255, 255, .04); color: #eef0f8; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease; }
+.ld-actions .ld-action svg { flex: 0 0 18px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ld-actions .ld-action span { min-width: 0; overflow-wrap: normal; word-break: normal; }
+.ld-actions .ld-action:hover { border-color: rgba(255, 91, 179, .55); background: rgba(255, 47, 143, .08); }
+.ld-actions .ld-action:focus-visible { outline: 2px solid #ff7cc0; outline-offset: 2px; }
+.ld-actions .ld-action.is-on { border-color: rgba(255, 79, 163, .55); background: rgba(255, 47, 143, .14); color: #ffd1e8; }
+.ld-actions .ld-action.is-on svg { fill: #ff4fa3; stroke: #ff4fa3; }
+.ld-actions .ld-action.is-admin { border-color: rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .07); color: #ffd24d; }
+.ld-actions .ld-action.is-admin:hover { border-color: rgba(251, 191, 36, .75); background: rgba(251, 191, 36, .12); }
+.ld-actions .ld-action.is-report { border-color: rgba(255, 255, 255, .1); background: transparent; color: #b4b9c9; font-weight: 700; }
+.ld-actions .ld-action.is-report:hover { border-color: rgba(255, 90, 120, .5); color: #ff9db0; background: rgba(255, 77, 109, .06); }
+.ld-actions > .ld-action:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ld-stats { grid-auto-rows: 1fr; align-items: stretch; }
+.ld-stats .ld-stat[class*='ld-tone-'] { grid-template-rows: auto auto 1fr; align-content: start; height: 100%; }
+.ld-stat[class*='ld-tone-'] small { align-self: end; max-width: 100%; }
+@media (max-width: 620px) {
+  .ld-stats { gap: 10px; }
+  .ld-stats .ld-stat[class*='ld-tone-'] { column-gap: 10px; padding: 12px; }
+  .ld-stat[class*='ld-tone-'] .ld-stat-icon { width: 36px; height: 36px; }
+  .ld-stat[class*='ld-tone-'] strong { font-size: 20px; }
+  .ld-stat[class*='ld-tone-'] span { font-size: 12px; }
+  .ld-stat[class*='ld-tone-'] small { font-size: 11px; padding: 2px 8px; }
+  .ld-actions .ld-action { min-height: 48px; font-size: 12.5px; padding: 8px 10px; }
+}
+@media (max-width: 340px) {
+  .detail-secondary-actions.ld-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Home service cards from the CMS (owner 2026-12-04). Squares share one row (`--hs-cols`, set from
+   the count), wide cards get their own row under them (3:2 when two sit under five squares, as
+   before). Tablets lay squares on a 6-track grid (3 per row; a last pair spans halves, a lone last
+   card the row); phones 2 per row with an odd last card spanning the row. A card with no photo is
+   its colour's gradient. */
+.home-page .home-explore .hs-wrap { margin-top: 4px; }
+.hs-wrap { display: grid; gap: 12px; min-width: 0; }
+.home-page .home-explore .hs-wrap .hs-grid { margin-top: 0; }
+.hs-grid.hs-squares { grid-template-columns: repeat(var(--hs-cols, 4), minmax(0, 1fr)); }
+.hs-grid.hs-wides { grid-template-columns: repeat(var(--hs-cols, 2), minmax(0, 1fr)); }
+.hs-grid.hs-wides.split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.hs-grid.hs-wides > .hs-card.wide { grid-column: auto; }
+.hs-card.plain { background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--hs) 30%, transparent), transparent 60%), linear-gradient(165deg, #171230, #0a0a1c); }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .hs-grid.hs-squares { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hs-grid.hs-squares > .hs-card { grid-column: span 2; }
+  .hs-grid.hs-squares > .hs-card:nth-last-child(2):nth-child(3n + 1),
+  .hs-grid.hs-squares > .hs-card:nth-last-child(2):nth-child(3n + 1) + .hs-card { grid-column: span 3; }
+  .hs-grid.hs-squares > .hs-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .hs-grid.hs-squares { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hs-grid.hs-squares > .hs-card:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 120px; }
+  .hs-grid.hs-wides, .hs-grid.hs-wides.split { grid-template-columns: minmax(0, 1fr); }
+  .hs-wrap { gap: 10px; }
+}
+
+/* Admin → მთავარი გვერდი (owner 2026-12-04): section switches, the live card preview (the home
+   page's own `hs-` grid), then one editor per card — photo column + fields. */
+.adm-main .ahc-sections, .adm-main .ahc-preview, .adm-main .ahc-new { margin-bottom: 16px; }
+.ahc-switches { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.ahc-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--adm-line, rgba(255, 255, 255, .1)); background: rgba(255, 255, 255, .02); color: #9da8c2; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.ahc-switch.on { border-color: rgba(53, 208, 127, .45); background: rgba(53, 208, 127, .08); color: #e6f8ee; }
+.ahc-switch input { width: 18px; height: 18px; margin: 0; accent-color: #35d07f; flex: none; }
+.ahc-preview .hs-card { pointer-events: none; }
+.ahc-list { display: grid; gap: 12px; margin-bottom: 16px; }
+.adm-main .stack-form.ahc-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+.adm-main .stack-form.ahc-row.is-hidden { opacity: .72; border-style: dashed; }
+.ahc-media { display: grid; gap: 8px; }
+.ahc-thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--hs) 45%, transparent); background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--hs) 28%, transparent), transparent 60%), #0b0f22 center / cover no-repeat; color: #9da8c2; font-size: 12.5px; font-weight: 700; text-align: center; padding: 8px; }
+.ahc-thumb span { font-size: inherit; }
+.adm-main .ahc-media .button { width: 100%; justify-content: center; text-align: center; cursor: pointer; }
+.ahc-hint { color: #8b93ab; font-size: 11.5px; line-height: 1.4; }
+.ahc-fields { display: grid; gap: 12px; min-width: 0; }
+.ahc-row-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ahc-pos { display: grid; place-items: center; min-width: 34px; height: 28px; padding: 0 8px; border-radius: 8px; background: rgba(255, 61, 139, .14); color: #ffc3dc; font-size: 13px; font-weight: 900; }
+.ahc-state { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12); color: #9da8c2; font-size: 12px; font-weight: 800; }
+.ahc-state.on { border-color: rgba(53, 208, 127, .45); color: #7be3a8; }
+.ahc-move { display: flex; gap: 6px; margin-left: auto; }
+.adm-main .ahc-move .button { width: 38px; min-width: 38px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
+.ahc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ahc-check { display: flex; align-items: center; gap: 10px; color: #d3d8e3; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.ahc-check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #ff3d8b; }
+.adm-main .ahc-new .button[type='submit'] { justify-self: start; width: auto; }
+@media (max-width: 760px) {
+  .adm-main .stack-form.ahc-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ahc-media { grid-template-columns: 120px minmax(0, 1fr); align-items: start; }
+  .ahc-media .ahc-thumb { grid-row: span 3; }
+  .ahc-two { grid-template-columns: minmax(0, 1fr); }
+  .ahc-switches { grid-template-columns: minmax(0, 1fr); }
+}
+/* Product page: the empty buy-status line kept a blank 18px row (+ two gaps) between the buttons and the stat tiles. */
+.detail-buy-panel > #buyStatus:empty { display: none; }
+/* Sweep 2026-12-04: an empty state with text + a link split its min-height into two half rows (the
+   empty cart showed a 140px hole between "cart is empty" and the Marketplace link) — pack them in
+   the middle like the favourites page does. Cart labels were 10px; the empty checkout status kept a
+   blank row. */
+.marketplace-empty { align-content: center; gap: 10px; text-align: center; }
+.cart-checkout-panel header span { font-size: 11.5px; letter-spacing: 1px; }
+.cart-secure-note strong { font-size: 12.5px; }
+.cart-secure-note small { font-size: 11.5px; line-height: 1.45; }
+#checkoutStatus:empty { display: none; }
+#detailHeroTag.service-tag { font-size: 11px; }
+/* Sweep 2026-12-04 (phone font sizes): tournament summary labels were 9px capitals, Steam's small-card
+   pills 9.5px; an empty status line no longer reserves an 18px row. */
+.prejoin-summary small { font-size: 10.5px !important; }
+.sg-card.sm .sg-pill, .sg-card.sm .sg-stock { font-size: 10.5px; }
+.seller-status:empty { min-height: 0; }
+.booking-coach-stats { font-size: 11.5px; }
+/* The bank logo keeps its size in a narrow card (it shrank to ~10px tall beside the no-wrap
+   "secure payment" label on a phone's product page); the label wraps instead. */
+.tu-bank-logo { flex: 0 0 auto; }
+.tu-bank-safe { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; line-height: 1.25; }
+.tu-compact .tu-bank-logo img { height: 17px; }
+/* A narrow compact card (desktop buy column ≈264px, phones ≈280px) stacks the bank logo and the
+   "secure payment" label, centred, instead of squeezing the label into three short lines. Every
+   parent of the compact card is a one-column grid, so inline-size containment is safe. */
+.tu-compact { container: tucard / inline-size; }
+@container tucard (max-width: 360px) {
+  .tu-compact .tu-bank { flex-direction: column; justify-content: center; gap: 8px; padding: 10px; }
+  .tu-compact .tu-bank-safe { white-space: nowrap; text-align: center; }
+}

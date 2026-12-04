@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, OneToMany, JoinColumn, Unique } from 'typeorm';
-import { TournamentTeamStatus } from '@wavehub/shared-types';
+import { TournamentPaymentStatus, TournamentTeamStatus } from '@wavehub/shared-types';
+import { moneyTransformer } from '../wallet/money';
 import { Tournament } from './tournament.entity';
 import { User } from '../users/user.entity';
 import { TournamentTeamMember } from './tournament-team-member.entity';
@@ -54,6 +55,22 @@ export class TournamentTeam {
 
   @Column({ type: 'varchar', default: TournamentTeamStatus.Pending })
   status: TournamentTeamStatus;
+
+  // Entry fee (owner 2026-12-04). `unpaid` teams stay pending until the captain pays.
+  @Column({ type: 'varchar', length: 16, default: TournamentPaymentStatus.NotRequired })
+  paymentStatus: TournamentPaymentStatus;
+
+  // What was actually charged (the refund returns exactly this).
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: moneyTransformer })
+  entryFeePaid: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  paidAt: Date | null;
+
+  // Pending only because the fee is unpaid (a solo player, or a squad staff had already verified):
+  // paying makes it verified again.
+  @Column({ type: 'boolean', default: false })
+  verifyOnPayment: boolean;
 
   // Battle-royale group, set by staff (owner 2026-11-14). null = not assigned.
   @Column({ type: 'varchar', length: 10, nullable: true })

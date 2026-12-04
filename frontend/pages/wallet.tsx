@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { PublicWalletBalance, PublicWalletTransaction, PublicWithdrawRequest } from '@wavehub/shared-types'
 import { CoachingSessionStatus, OrderStatus, WalletLedgerStatus, WalletLedgerType, WithdrawMethod, WithdrawStatus } from '@wavehub/shared-types'
 import Layout from '../components/Layout'
+import { BogSecureBadge, TopUpIcon } from '../components/BogTopUpButton'
 import PromoCodeForm from '../components/PromoCodeForm'
 import { api, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -48,6 +49,8 @@ const TX_LABELS: Record<WalletLedgerType, string> = {
   [WalletLedgerType.AdminAdjustment]: 'ადმინისტრაციული კორექტირება',
   [WalletLedgerType.PromoCredit]: 'პრომო კოდი',
   [WalletLedgerType.PlatformFee]: 'პლატფორმის საკომისიო',
+  [WalletLedgerType.TournamentEntry]: 'ტურნირის მონაწილეობის საფასური',
+  [WalletLedgerType.TournamentRefund]: 'ტურნირის საფასურის დაბრუნება',
 }
 
 // A ledger row's own `status` is not a reliable display label: escrow holds stay `held` and
@@ -72,7 +75,7 @@ const CATEGORIES: Array<[Category, string]> = [
 ]
 
 const ESCROW_TYPES = [WalletLedgerType.OrderEscrowHold, WalletLedgerType.SessionEscrowHold]
-const REFUND_TYPES = [WalletLedgerType.OrderRefund, WalletLedgerType.SessionRefund]
+const REFUND_TYPES = [WalletLedgerType.OrderRefund, WalletLedgerType.SessionRefund, WalletLedgerType.TournamentRefund]
 const ORDER_TYPES = [WalletLedgerType.OrderEscrowHold, WalletLedgerType.OrderRelease, WalletLedgerType.OrderRefund]
 const OPEN_ORDER_STATUSES = [OrderStatus.Paid, OrderStatus.InProgress, OrderStatus.Delivered, OrderStatus.Disputed]
 
@@ -147,6 +150,13 @@ export default function Wallet() {
       loadWalletData()
     }
   }, [router.query.topup, refresh, loadWalletData])
+
+  // `/wallet?topup=<GEL>` (a booking or tournament fee that's short) pre-fills the top-up amount.
+  useEffect(() => {
+    const wanted = Number(router.query.topup)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (Number.isInteger(wanted) && wanted > 0 && wanted <= 10000) setAmount(wanted)
+  }, [router.query.topup])
 
   const topUp = async (event: FormEvent) => {
     event.preventDefault()
@@ -306,71 +316,62 @@ export default function Wallet() {
       <PromoCodeForm onRedeemed={loadWalletData} />
 
       <section className="wallet-layout" aria-label="საფულის მართვა">
-        {/* Owner design 2026-10-15 (Bank of Georgia top-up card). */}
-        <form className="wallet-buy-panel wb-topup" id="walletBuyForm" onSubmit={topUp}>
-          <div className="wb-head">
-            <span className="wb-plus" aria-hidden="true">
-              +
-            </span>
-            <div className="wb-title">
-              <h2>ბალანსის შევსება</h2>
-              <small>Bank of Georgia / საქართველოს ბანკი</small>
+        {/* Bank of Georgia top-up card. Owner 2026-12-04: "needs a redesign, it should work perfectly on
+            every device" — one card that lays itself out by its own width (container queries, `tu-`
+            CSS): head + the bank's official logo, amount stepper + quick amounts, total + pay. */}
+        <form className="tu-card tu-wallet" id="walletBuyForm" onSubmit={topUp}>
+          <div className="tu-layout">
+            <div className="tu-head">
+              <TopUpIcon />
+              <div className="tu-title">
+                <h2>ბალანსის შევსება</h2>
+                <p>ბარათით გადახდა — თანხა ბალანსზე ჩაირიცხება</p>
+              </div>
             </div>
-            {/* A text badge, not a logo: the screenshot crop looked nothing like the bank's mark, and
-                only the official file may stand in for it (owner 2026-10-24). */}
-            <span className="wb-bank" aria-label="Bank of Georgia">
-              <span>
-                საქართველოს ბანკი
-                <b>BANK OF GEORGIA</b>
-              </span>
-            </span>
-          </div>
-          <p className="wb-secure">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 3 7 3v5c0 4.6-2.9 8.2-7 10-4.1-1.8-7-5.4-7-10V6l7-3Z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            გადახდა მუშავდება Bank of Georgia-ს უსაფრთხო გადახდის სისტემით
-          </p>
-          <label className="wb-amount">
-            <span>თანხა (GEL)</span>
-            <span className="wallet-amount-stepper wb-stepper">
-              <button type="button" aria-label="შემცირება" onClick={() => setAmount((value) => Math.max(1, value - 1))}>
-                −
+            <BogSecureBadge />
+            <div className="tu-pick">
+              <label className="tu-label" htmlFor="wavecoinAmount">
+                თანხა (GEL)
+              </label>
+              <div className="tu-pick-row">
+                <div className="tu-stepper">
+                  <button type="button" aria-label="შემცირება" onClick={() => setAmount((value) => Math.max(1, (Number.isFinite(value) ? value : 1) - 1))}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 12h12" />
+                    </svg>
+                  </button>
+                  <input id="wavecoinAmount" type="number" inputMode="numeric" min={1} max={10000} step={1} required value={Number.isFinite(amount) ? amount : ''} onChange={(event) => setAmount(Math.floor(Number(event.target.value)))} />
+                  <button type="button" aria-label="გაზრდა" onClick={() => setAmount((value) => Math.min(10000, (Number.isFinite(value) ? value : 0) + 1))}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 6v12M6 12h12" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="tu-quick" role="group" aria-label="სწრაფი თანხები">
+                  {TOPUP_AMOUNTS.map((value) => (
+                    <button key={value} type="button" className={amount === value ? 'active' : undefined} aria-pressed={amount === value} onClick={() => setAmount(value)}>
+                      {`${value} GEL`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="tu-checkout">
+              <div className="tu-total">
+                <span>ჯამი</span>
+                <strong id="walletBuyTotal">{Number.isFinite(amount) ? amount : 0} GEL</strong>
+              </div>
+              <button className="tu-pay" id="buyWavecoinButton" type="submit" disabled={submitting}>
+                <span>{submitting ? 'გადამისამართება…' : checked && !user ? 'შესვლა და შევსება' : `გადახდა · ${Number.isFinite(amount) ? amount : 0} GEL`}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
               </button>
-              <input id="wavecoinAmount" type="number" min={1} max={10000} step={1} required value={amount} onChange={(event) => setAmount(Math.floor(Number(event.target.value)))} />
-              <button type="button" aria-label="გაზრდა" onClick={() => setAmount((value) => value + 1)}>
-                +
-              </button>
-            </span>
-          </label>
-          <div className="wallet-quick-actions wb-quick" aria-label="სწრაფი თანხები">
-            {TOPUP_AMOUNTS.map((value) => (
-              <button key={value} type="button" className={amount === value ? 'active' : undefined} aria-pressed={amount === value} onClick={() => setAmount(value)}>
-                {value} GEL
-              </button>
-            ))}
+            </div>
+            <p className={`seller-status tu-status${topupStatus.kind ? ` ${topupStatus.kind}` : ''}`} id="walletStatus" aria-live="polite">
+              {topupStatus.text}
+            </p>
           </div>
-          <div className="wallet-price-row wb-total">
-            <span>ჯამი</span>
-            <strong id="walletBuyTotal">{Number.isFinite(amount) ? amount : 0} GEL</strong>
-          </div>
-          <button className="cart-checkout-button wb-pay" id="buyWavecoinButton" type="submit" disabled={submitting}>
-            {submitting ? (
-              <span>გადამისამართება…</span>
-            ) : checked && !user ? (
-              <span>შესვლა და შევსება</span>
-            ) : (
-              <span className="wb-bank bog-checkout-brand">
-                <span>გადახდა</span>
-                <img src="/assets/bog-logo.png" alt="Bank of Georgia" />
-              </span>
-            )}
-            <b aria-hidden="true">→</b>
-          </button>
-          <p className={`seller-status${topupStatus.kind ? ` ${topupStatus.kind}` : ''}`} id="walletStatus" aria-live="polite">
-            {topupStatus.text}
-          </p>
         </form>
 
         {user && (

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ListingType, TournamentStatus } from '@wavehub/shared-types'
-import type { PublicBanner, PublicCoachSummary, PublicListingSummary, PublicTournamentSummary } from '@wavehub/shared-types'
+import type { HomeSectionKey, PublicBanner, PublicCoachSummary, PublicListingSummary, PublicTournamentSummary } from '@wavehub/shared-types'
 import Layout from '../components/Layout'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -20,6 +20,7 @@ import FeaturedTournament from '../components/tournaments/FeaturedTournament'
 import RewardsCenterCard from '../components/rewards/RewardsCenterCard'
 import { EscrowCard, HomeLeaderboards, HomeServiceCards, JoinTournamentStrip, PlatformActivityCard } from '../components/home/HomeBlocks'
 import { useFeatures } from '../lib/features'
+import { sectionShown, useHomeLayout } from '../lib/home-layout'
 import { BannerPlacement } from '@wavehub/shared-types'
 
 // The static prototype's home page (index.html + its inline scripts), section for section and in
@@ -149,6 +150,9 @@ export default function Home() {
   const { user } = useAuth()
   const { games, waveRank } = useShell()
   const features = useFeatures()
+  // Admin → მთავარი გვერდი can hide each home section (owner 2026-12-04).
+  const homeLayout = useHomeLayout()
+  const shown = (key: HomeSectionKey) => sectionShown(homeLayout, key)
   const [featured, setFeatured] = useState<PublicListingSummary[] | null>(null)
   const [keys, setKeys] = useState<PublicListingSummary[]>([])
   const [coaches, setCoaches] = useState<PublicCoachSummary[]>([])
@@ -397,7 +401,7 @@ export default function Home() {
 
             {/* The same services row on phones and desktop (owner 2026-10-15; phones had their own,
                 different list). */}
-            <section className="home-explore" aria-labelledby="homeExploreTitle">
+            <section className="home-explore" aria-labelledby="homeExploreTitle" hidden={!shown('services')}>
               {/* Phones (round 4, 02.jpg): a card header — star, "Services", "View all". */}
               <div className="home-explore-head">
                 <strong>
@@ -468,8 +472,8 @@ export default function Home() {
         </div>
 
         <aside className="home-right-rail" aria-label="Featured marketplace items">
-          <EscrowCard />
-          <section className="home-featured-items" aria-labelledby="homeFeaturedTitle" hidden={!featured || featured.length === 0}>
+          {shown('escrow') && <EscrowCard />}
+          <section className="home-featured-items" aria-labelledby="homeFeaturedTitle" hidden={!shown('featuredItems') || !featured || featured.length === 0}>
             <header className="home-featured-heading">
               <span className="home-featured-spark" aria-hidden="true">
                 <svg viewBox="0 0 32 32" fill="none"><path d="M16 2.5 18.9 13l10.6 3-10.6 3L16 29.5 13.1 19 2.5 16l10.6-3L16 2.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m24.5 4 .9 3.1 3.1.9-3.1.9-.9 3.1-.9-3.1-3.1-.9 3.1-.9.9-3.1Z" fill="currentColor" /></svg>
@@ -489,7 +493,7 @@ export default function Home() {
         </aside>
       </div>
 
-      <section className="featured-items" id="mobileFeaturedItems" aria-labelledby="mobileFeaturedItemsTitle">
+      <section className="featured-items" id="mobileFeaturedItems" aria-labelledby="mobileFeaturedItemsTitle" hidden={!shown('featuredItems')}>
         <header className="featured-items-heading">
           <div className="featured-items-title">
             <span className="featured-items-spark" aria-hidden="true">
@@ -527,7 +531,7 @@ export default function Home() {
         </p>
       </section>
 
-      <section className="content-section home-competition-section" id="competition" aria-labelledby="competitionTitle">
+      <section className="content-section home-competition-section" id="competition" aria-labelledby="competitionTitle" hidden={!shown('competition')}>
         <header className="competition-heading">
           <h2 id="competitionTitle" data-i18n-keep="">
             <span aria-hidden="true">✦</span> Coaching <em>&amp;</em> Tournaments <span aria-hidden="true">✦</span>
@@ -677,14 +681,14 @@ export default function Home() {
       </section>
 
       {/* Owner round 10: Featured → Coaching → Tournament → Leaderboard → the rest. */}
-      <section className="home-leaderboards-row" aria-label="Leaderboards">
+      <section className="home-leaderboards-row" aria-label="Leaderboards" hidden={!shown('leaderboards')}>
         <HomeLeaderboards />
       </section>
 
-      <HomeBanners />
+      {shown('bannerStrip') && <HomeBanners />}
 
       {/* Round 10: no keys → no section (an empty box between two arrows looked broken). */}
-      <section className="content-section home-steam-section" id="homeSteamGames" aria-labelledby="homeSteamTitle" hidden={keys.length === 0}>
+      <section className="content-section home-steam-section" id="homeSteamGames" aria-labelledby="homeSteamTitle" hidden={!shown('steam') || keys.length === 0}>
         <header className="home-steam-heading">
           <div className="home-steam-title-wrap">
             <span className="home-steam-logo" aria-hidden="true">
@@ -761,7 +765,7 @@ export default function Home() {
       </section>
 
 
-      <section className="home-cta" aria-labelledby="homeCtaTitle">
+      <section className="home-cta" aria-labelledby="homeCtaTitle" hidden={!shown('cta')}>
         <span className="home-cta-mark" aria-hidden="true">
           <img src="/assets/logo-wavehubx-main.png" alt="" />
         </span>
@@ -776,7 +780,7 @@ export default function Home() {
         </Link>
       </section>
 
-      <section className="content-section home-how-section" id="how-it-works" aria-labelledby="howTitle">
+      <section className="content-section home-how-section" id="how-it-works" aria-labelledby="howTitle" hidden={!shown('howItWorks')}>
         <div className="how-page">
           <header className="how-hero">
             <p className="how-eyebrow">როგორ მუშაობს</p>
@@ -838,7 +842,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="content-section home-faq-section" id="faq" aria-labelledby="faqTitle">
+      <section className="content-section home-faq-section" id="faq" aria-labelledby="faqTitle" hidden={!shown('faq')}>
         <div className="faq-page">
           <header className="faq-hero">
             <p className="faq-eyebrow">

@@ -58,16 +58,23 @@ export default function ImageLightbox({ images, index, onClose, onIndex }: { ima
       }}
     >
       <button type="button" className="lightbox-close" aria-label="დახურვა" onClick={onClose}>
-        ×
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
       </button>
       <img src={img.url} alt={img.alt ?? ''} className="lightbox-img" />
       {images.length > 1 && (
         <>
+          {/* Owner 2026-12-04: big gradient arrows in the site's pink → violet. */}
           <button type="button" className="lightbox-nav prev" aria-label="წინა ფოტო" onClick={() => go(-1)}>
-            ‹
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
           </button>
           <button type="button" className="lightbox-nav next" aria-label="შემდეგი ფოტო" onClick={() => go(1)}>
-            ›
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
           </button>
           <span className="lightbox-count">
             {i + 1} / {images.length}

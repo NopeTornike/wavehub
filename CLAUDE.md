@@ -67,7 +67,7 @@ runbook is `docs/DEPLOY.md` and the go-live checklist is `docs/LAUNCH_CHECKLIST.
 | `backend/src/profiles/` | Follows + the computed public-profile facts (role, deals, review breakdown, earned badges) | `backend/src/profiles/CLAUDE.md` |
 | `backend/src/analytics/` | Super-Admin-only statistics: sales, games, types, top listings/sellers, subscriptions, coaching, money flow | `backend/src/analytics/CLAUDE.md` |
 | `backend/src/community/` | Public shell aggregates (online count, per-game listing counts, seller ranks) + the user's Wave rank | `backend/src/community/CLAUDE.md` |
-| `backend/src/marketing/` | Promo codes (spendable, non-withdrawable WaveCoin credit) and homepage banners | `backend/src/marketing/CLAUDE.md` |
+| `backend/src/marketing/` | Promo codes (spendable, non-withdrawable WaveCoin credit), homepage banners, and the home page CMS (service cards + section show/hide) | `backend/src/marketing/CLAUDE.md` |
 | `backend/src/translations/` | Staff edits of UI text (English + Georgian) over the built-in dictionary, Admin → Translations | `backend/src/translations/CLAUDE.md` |
 | `backend/src/trust/` | Trust & Safety: user reports, explained risk score, hashed login history, warnings/notes/watchlist | `backend/src/trust/CLAUDE.md` |
 | `backend/src/compliance/` | Round 10: stored consent history (text version + user/order/tournament/listing), date of birth, 18+ paid tournaments | `backend/src/compliance/CLAUDE.md` |

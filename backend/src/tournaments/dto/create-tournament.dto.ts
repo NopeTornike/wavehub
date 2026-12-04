@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import type { TournamentFormat } from '@wavehub/shared-types';
+import { IsIn, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import type { TournamentFeePer, TournamentFormat } from '@wavehub/shared-types';
 import { TOURNAMENT_FORMATS, TournamentStatus } from '@wavehub/shared-types';
 import { IsItemAttributes } from '../../listings/dto/item-attributes.validator';
 import { PrizesDto } from './prizes.dto';
@@ -90,4 +90,15 @@ export class CreateTournamentDto {
   @Min(1)
   @Max(32)
   semifinalAdvance?: number;
+
+  // Entry fee in GEL charged at registration (owner 2026-12-04); 0 = free. Tetri allowed.
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10000)
+  entryFeeGel?: number;
+
+  @IsOptional()
+  @IsIn(['player', 'team'])
+  entryFeePer?: TournamentFeePer;
 }

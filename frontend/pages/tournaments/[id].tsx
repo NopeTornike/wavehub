@@ -2,14 +2,16 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type CSSProperties } from 'react'
 import type { MyTournamentEntry, PublicTournamentMatch, PublicTournamentSummary, PublicTournamentTeam, TournamentPlayerLookup } from '@wavehub/shared-types'
-import { ConsentKind, isPaidTournament, TOURNAMENT_DETAIL_KEYS, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
+import { ConsentKind, tournamentIsPaid, TournamentPaymentStatus, TOURNAMENT_DETAIL_KEYS, TournamentStatus, TournamentTeamStatus } from '@wavehub/shared-types'
+import BogTopUpButton, { missingTopUp } from '../../components/BogTopUpButton'
 import ConsentCheck from '../../components/ConsentCheck'
 import RichText, { stripMarkdown } from '../../components/RichText'
 import Layout from '../../components/Layout'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useShell } from '../../lib/shell'
-import { formatDay, matchWinner, TIcon, TOURNAMENT_BADGE, tournamentCover, tournamentFormat } from '../../lib/tournaments'
+import { entryFeeText, entryTotal, formatDay, matchWinner, TIcon, TOURNAMENT_BADGE, tournamentCover, tournamentFormat } from '../../lib/tournaments'
+import { gel } from '../../lib/money'
 import { PHOTO_SOURCE_MAX_BYTES } from '../../lib/image-resize'
 
 // docs/design-mockups 01 (Prize Pool), 03 (General), 11 (Teams), 13 (Rules): hero with the WAVEHUBX
@@ -89,6 +91,70 @@ const DISCORD_CONTACT = /^(https:\/\/(discord\.gg|(www\.)?discord\.com\/invite)\
 type PlayerRow = { player: string; inGameName: string; inGameId: string; account: TournamentPlayerLookup | null; checking: boolean; problem: string }
 const IN_GAME_ID = /^[\p{L}\p{N}#_.:\- ]{2,40}$/u
 
+// The registration form survives a Bank of Georgia top-up round trip (paid tournaments): typed
+// fields are kept in sessionStorage per tournament until the registration succeeds.
+type RegistrationDraft = { name: string; tag: string; coach: string; discord: string; rows: Array<Pick<PlayerRow, 'player' | 'inGameName' | 'inGameId' | 'account'>> }
+const draftKey = (tournamentId: string) => `wavehub.tournamentDraft.${tournamentId}`
+function readDraft(tournamentId: string): RegistrationDraft | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey(tournamentId))
+    return raw ? (JSON.parse(raw) as RegistrationDraft) : null
+  } catch {
+    return null
+  }
+}
+function clearDraft(tournamentId: string) {
+  try {
+    sessionStorage.removeItem(draftKey(tournamentId))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+// Paid entry (owner 2026-12-04): what the registrant pays, their balance and — when short — the
+// Bank of Georgia top-up card that brings them back here with the form filled in.
+function EntryFeeBox({ tournament, balance, returnQuery }: { tournament: PublicTournamentSummary; balance: number; returnQuery?: string }) {
+  const total = entryTotal(tournament)
+  if (total <= 0) return null
+  const perTeam = tournament.entryFeePer === 'team' || tournament.teamSize <= 1
+  const short = balance < total
+  return (
+    <div className={`tr-fee${short ? ' is-short' : ''}`}>
+      <div className="tr-fee-head">
+        <span className="tr-fee-icon" aria-hidden="true">
+          <TIcon name="shield" />
+        </span>
+        <span>
+          <strong>მონაწილეობის საფასური</strong>
+          <small>{perTeam ? (tournament.teamSize > 1 ? 'ერთი საფასური მთელ გუნდზე' : 'ერთი მოთამაშის საფასური') : `${gel(tournament.entryFeeGel)} GEL × ${tournament.teamSize} მოთამაშე`}</small>
+        </span>
+        <b>{gel(total)} GEL</b>
+      </div>
+      <dl className="tr-fee-rows">
+        <div>
+          <dt>შენი ბალანსი</dt>
+          <dd>{gel(balance)} GEL</dd>
+        </div>
+        <div>
+          <dt>გადახდის შემდეგ</dt>
+          <dd className={short ? 'is-negative' : undefined}>{short ? '—' : `${gel(balance - total)} GEL`}</dd>
+        </div>
+      </dl>
+      <p className="tr-fee-note">საფასური ბალანსიდან ჩამოიჭრება რეგისტრაციისას. გუნდის უარყოფისას ან გასვლისას თანხა სრულად დაგიბრუნდება.</p>
+      {short && (
+        <BogTopUpButton
+          amount={missingTopUp(total, balance)}
+          balance={balance}
+          total={total}
+          subtitle="ბალანსი არ გყოფნის მონაწილეობის საფასურისთვის"
+          note="Bank of Georgia-ს უსაფრთხო გადახდა. თანხა ბალანსზე ჩაირიცხება და დაბრუნდები ამ გვერდზე რეგისტრაციის დასასრულებლად."
+          returnQuery={returnQuery}
+        />
+      )}
+    </div>
+  )
+}
+
 // Registration form for every tournament (no one-click sign-up): each player gives their in-game
 // name and in-game ID. Squads: the captain (the signed-in user, always player 1) adds teammates by
 // WaveHub username or account ID; each one is looked up and shown with their profile photo before
@@ -105,25 +171,41 @@ function RegistrationModal({
   onDone: () => void
 }) {
   const squad = tournament.teamSize > 1
-  const [name, setName] = useState('')
-  const [tag, setTag] = useState('')
-  const [coach, setCoach] = useState('')
+  const { user, refresh } = useAuth()
+  const [draft] = useState(() => (typeof window === 'undefined' ? null : readDraft(tournament.id)))
+  const [name, setName] = useState(draft?.name ?? '')
+  const [tag, setTag] = useState(draft?.tag ?? '')
+  const [coach, setCoach] = useState(draft?.coach ?? '')
   // Discord invite link or username (client feedback #6) — how staff reach the team/player.
-  const [discord, setDiscord] = useState('')
+  const [discord, setDiscord] = useState(draft?.discord ?? '')
   const [rows, setRows] = useState<PlayerRow[]>(() =>
     Array.from({ length: tournament.teamSize }, (_, i) => ({
-      player: i === 0 ? me.username : '',
-      inGameName: '',
-      inGameId: '',
-      account: i === 0 ? { id: me.id, username: me.username, avatarUrl: me.avatarUrl ?? null } : null,
+      player: i === 0 ? me.username : (draft?.rows[i]?.player ?? ''),
+      inGameName: draft?.rows[i]?.inGameName ?? '',
+      inGameId: draft?.rows[i]?.inGameId ?? '',
+      account: i === 0 ? { id: me.id, username: me.username, avatarUrl: me.avatarUrl ?? null } : (draft?.rows[i]?.account ?? null),
       checking: false,
       problem: '',
     })),
   )
+  const fee = entryTotal(tournament)
+  const balance = user?.wavecoinBalance ?? 0
+  const short = fee > 0 && balance < fee
+
+  // Keep what was typed while a paid tournament may send the player to the bank and back.
+  useEffect(() => {
+    if (fee <= 0) return
+    const value: RegistrationDraft = { name, tag, coach, discord, rows: rows.map(({ player, inGameName, inGameId, account }) => ({ player, inGameName, inGameId, account })) }
+    try {
+      sessionStorage.setItem(draftKey(tournament.id), JSON.stringify(value))
+    } catch {
+      /* storage unavailable */
+    }
+  }, [fee, tournament.id, name, tag, coach, discord, rows])
   const [logo, setLogo] = useState<File | null>(null)
   const [agreed, setAgreed] = useState(false)
   // Round 10 (owner): paid tournaments — 18+ / legal right; checked against every player's DOB.
-  const paid = isPaidTournament(tournament.details)
+  const paid = tournamentIsPaid(tournament)
   const [ageOk, setAgeOk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -161,6 +243,7 @@ function RegistrationModal({
     if (!DISCORD_CONTACT.test(discord.trim())) return setError('Discord: ჩაწერეთ მოსაწვევი ბმული (https://discord.gg/…) ან Discord-ის მომხმარებლის სახელი.')
     if (!agreed) return setError('დაეთანხმეთ ტურნირის წესებს.')
     if (paid && !ageOk) return setError('ფასიან ტურნირზე დაადასტურეთ, რომ 18 წლის ან უფროსი ხართ.')
+    if (short) return setError('ბალანსი არ არის საკმარისი მონაწილეობის საფასურისთვის. ჯერ შეავსეთ ბალანსი.')
     const consents = paid ? { ageConsent: true, rulesConsent: true } : {}
     setBusy(true)
     try {
@@ -177,6 +260,8 @@ function RegistrationModal({
       } else {
         await api.registerForTournament(tournament.id, { inGameName: players[0].inGameName, inGameId: players[0].inGameId, discord: discord.trim(), ...consents })
       }
+      clearDraft(tournament.id)
+      if (fee > 0) await refresh()
       onDone()
     } catch (err) {
       setError(errorMessage(err, 'რეგისტრაცია ვერ მოხერხდა.'))
@@ -296,6 +381,7 @@ function RegistrationModal({
               />
             )}
             {paid && <p className="seller-status">ფასიანი ტურნირი: ასაკი მოწმდება თითოეული მოთამაშის ანგარიშის დაბადების თარიღით.</p>}
+            <EntryFeeBox tournament={tournament} balance={balance} returnQuery="register=1" />
             <p className="seller-status">
               {squad ? 'გუნდი დადასტურდება ტურნირის ადმინისტრაციის მიერ. ' : ''}თამაშის ID-ს ხედავს მხოლოდ ადმინისტრაცია და შენი გუნდი.
             </p>
@@ -309,8 +395,8 @@ function RegistrationModal({
             <button className="secondary-seller-action" type="button" onClick={onClose}>
               გაუქმება
             </button>
-            <button className="seller-submit-button" type="submit" disabled={busy || !agreed || (paid && !ageOk)}>
-              {busy ? 'იგზავნება…' : squad ? 'გუნდის რეგისტრაცია' : 'რეგისტრაცია'}
+            <button className="seller-submit-button" type="submit" disabled={busy || short || !agreed || (paid && !ageOk)}>
+              {busy ? 'იგზავნება…' : fee > 0 ? `გადახდა და რეგისტრაცია · ${gel(fee)} GEL` : squad ? 'გუნდის რეგისტრაცია' : 'რეგისტრაცია'}
             </button>
           </div>
         </form>
@@ -405,7 +491,7 @@ const TAB_ORDER = ['general', 'prize', 'rules', 'teams']
 export default function TournamentDetail() {
   const router = useRouter()
   const { id } = router.query as { id?: string }
-  const { user: me } = useAuth()
+  const { user: me, refresh } = useAuth()
   const { games } = useShell()
   const meId = me?.id
   const [tournament, setTournament] = useState<PublicTournamentSummary | null>(null)
@@ -447,6 +533,24 @@ export default function TournamentDetail() {
     load()
   }, [load])
 
+  // Back from a Bank of Georgia top-up: re-read the balance; `register=1` reopens the registration
+  // form (its fields come back from the draft). The query is removed so a reload doesn't repeat it.
+  const topupResult = router.query.topup
+  const reopen = router.query.register === '1'
+  useEffect(() => {
+    if (!topupResult || !meId) return
+    // BOG's callback credits the balance a moment later: read it now and once more after a few seconds.
+    let later: ReturnType<typeof setTimeout> | undefined
+    if (topupResult === 'success') {
+      void refresh()
+      later = setTimeout(() => void refresh(), 5000)
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (reopen) setTeamModal(true)
+    void router.replace({ pathname: router.pathname, query: { id: router.query.id } }, undefined, { shallow: true })
+    return () => clearTimeout(later)
+  }, [topupResult, reopen, meId, refresh, router])
+
   useEffect(() => {
     api
       .browseTournaments({ limit: 12 })
@@ -478,7 +582,7 @@ export default function TournamentDetail() {
 
   const t = tournament
   const details = t.details ?? {}
-  const entryFee = details.entryFee || 'უფასო'
+  const entryFee = entryFeeText(t)
   const squad = t.teamSize > 1
   const captain = Boolean(mine && me && mine.team.captainUsername === me.username)
   const full = t.registeredCount + t.teamSize > t.maxPlayers
@@ -499,8 +603,23 @@ export default function TournamentDetail() {
     setTeamModal(true)
   }
 
+  const owesFee = mine?.team.paymentStatus === TournamentPaymentStatus.Unpaid
+  const payEntry = async () => {
+    setBusy(true)
+    setActionError('')
+    try {
+      await api.payTournamentEntry(t.id)
+      await refresh()
+      load()
+    } catch (err) {
+      setActionError(errorMessage(err, 'გადახდა ვერ მოხერხდა.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const withdraw = async () => {
-    if (!window.confirm('ნამდვილად გსურთ ტურნირიდან გასვლა?')) return
+    if (!window.confirm(mine?.team.paymentStatus === TournamentPaymentStatus.Paid ? 'ნამდვილად გსურთ ტურნირიდან გასვლა? გადახდილი საფასური ბალანსზე დაგიბრუნდებათ.' : 'ნამდვილად გსურთ ტურნირიდან გასვლა?')) return
     setBusy(true)
     setActionError('')
     try {
@@ -867,6 +986,27 @@ export default function TournamentDetail() {
                   <TIcon name={mine.team.status === TournamentTeamStatus.Verified ? 'checkCircle' : 'clock'} />
                 </span>
               </header>
+              {owesFee && (
+                // Paid entry (owner 2026-12-04): the team waits (pending) until the captain pays.
+                <div className="wt-mine-due" role="status">
+                  <div className="wt-mine-due-copy">
+                    <strong>მონაწილეობის საფასური გადაუხდელია</strong>
+                    <small>
+                      {captain
+                        ? `გადაიხადე ${gel(entryTotal(t))} GEL, რომ გუნდის რეგისტრაცია დადასტურდეს. გადახდამდე გუნდი მოლოდინშია.`
+                        : 'გუნდი მოლოდინშია, სანამ კაპიტანი მონაწილეობის საფასურს გადაიხდის.'}
+                    </small>
+                  </div>
+                  {captain &&
+                    ((me?.wavecoinBalance ?? 0) >= entryTotal(t) ? (
+                      <button type="button" className="wt-mine-pay" disabled={busy} onClick={() => void payEntry()}>
+                        {busy ? 'მუშავდება…' : `გადახდა · ${gel(entryTotal(t))} GEL`}
+                      </button>
+                    ) : (
+                      <EntryFeeBox tournament={t} balance={me?.wavecoinBalance ?? 0} />
+                    ))}
+                </div>
+              )}
               <div className="wt-mine-stats">
                 <div className="wt-mine-places">
                   <TIcon name="users" />
@@ -961,7 +1101,7 @@ export default function TournamentDetail() {
           </nav>
           {(actionError || mine) && (
             <p className={`seller-status${actionError ? ' error' : ''} wt-register-note`} role={actionError ? 'alert' : undefined}>
-              {actionError || (mine?.team.status === TournamentTeamStatus.Pending ? 'გუნდი ელოდება ადმინისტრაციის დადასტურებას. ' : 'რეგისტრაცია დადასტურებულია. ')}
+              {actionError || (owesFee ? 'გუნდი ელოდება მონაწილეობის საფასურის გადახდას. ' : mine?.team.status === TournamentTeamStatus.Pending ? 'გუნდი ელოდება ადმინისტრაციის დადასტურებას. ' : 'რეგისტრაცია დადასტურებულია. ')}
               {mine && !captain && !actionError && 'გუნდიდან გასვლა შეუძლია კაპიტანს. '}
               {mine && captain && editable && (
                 <button type="button" className="wt-link-button" disabled={busy} onClick={() => void withdraw()}>

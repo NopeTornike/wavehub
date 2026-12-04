@@ -114,13 +114,6 @@ function TaskFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
   )
 }
 
-// Monday of the week before this one (Tbilisi), for the manual "settle last week" button.
-function lastWeekStart(): string {
-  const day = new Date(Date.now() + 4 * 3_600_000)
-  const weekday = (day.getUTCDay() + 6) % 7
-  return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - weekday - 7)).toISOString().slice(0, 10)
-}
-
 export default function AdminRewardsPage() {
   const [data, setData] = useState<AdminRewards | null>(null)
   const [draft, setDraft] = useState<Draft>(EMPTY)
@@ -128,6 +121,7 @@ export default function AdminRewardsPage() {
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY)
   const [prizeDrafts, setPrizeDrafts] = useState<Record<number, { title: string; description: string }>>({})
   const [bonus, setBonus] = useState('200')
+  const [periodEnd, setPeriodEnd] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
@@ -140,6 +134,7 @@ export default function AdminRewardsPage() {
       .then((d) => {
         setData(d)
         setBonus(String(d.streakBonusXp))
+        setPeriodEnd(d.period?.end ?? '')
         const drafts: Record<number, { title: string; description: string }> = {}
         for (const place of [1, 2, 3]) {
           const p = d.prizes.find((x) => x.place === place)
@@ -249,7 +244,7 @@ export default function AdminRewardsPage() {
   return (
     <AdminLayout title="User Hub · ჯილდოები">
       <h1 className="page-title">User Hub · ჯილდოები</h1>
-      <p className="page-subtitle">დავალებები და XP, 7 დღიანი Streak, კვირის Top 3 პრიზები. შესრულება ავტომატურად მოწმდება რეალური აქტივობით.</p>
+      <p className="page-subtitle">დავალებები და XP, 7 დღიანი Streak, სეზონის Top 3 პრიზები. შესრულება ავტომატურად მოწმდება რეალური აქტივობით.</p>
 
       {error && (
         <p className="status-text status-error" role="alert">
@@ -288,6 +283,25 @@ export default function AdminRewardsPage() {
             </button>
           </form>
 
+          {/* Owner 2026-12-04: the leaderboard runs for a season (a month; the first one through
+              25 January) instead of a week. Staff can move the running season's last day. */}
+          <form
+            className="stack-form rw-inline rw-season"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run('შენახვა ვერ მოხერხდა.', () => api.adminSaveRewardSettings({ periodEnd }), 'სეზონის ბოლო დღე შენახულია ✓')
+            }}
+          >
+            <label className="field">
+              {`Leaderboard-ის სეზონი: ${kaDayMonth(data.period.start)} – ბოლო დღე`}
+              <input type="date" value={periodEnd} min={data.period.start} onChange={(e) => setPeriodEnd(e.target.value)} required />
+              <small>სეზონის დასრულებისას Top 3 იღებს პრიზებს და მეორე დღიდან ახალი სეზონი იწყება (ერთი თვე). თბილისის დროით.</small>
+            </label>
+            <button type="submit" className="button" disabled={busy || !periodEnd || periodEnd === data.period.end}>
+              შენახვა
+            </button>
+          </form>
+
           <form className="stack-form" onSubmit={add}>
             <h2>დავალების დამატება</h2>
             <TaskFields draft={draft} onChange={setDraft} />
@@ -308,10 +322,10 @@ export default function AdminRewardsPage() {
           )}
 
           <section className="rw-section">
-            <h2>კვირის პრიზები (Top 1 / 2 / 3)</h2>
+            <h2>სეზონის პრიზები (Top 1 / 2 / 3)</h2>
             <p className="note">
-              კვირა ორშაბათიდან კვირამდეა (თბილისის დროით). კვირის დასრულებისას Top 3 ავტომატურად იღებს ამ პრიზებს (ცარიელი ადგილი პრიზს არ გასცემს) და უხსნის ყუთს
-              User Hub-ში. პრიზი ხელით გადაეცით და მონიშნეთ „გადაცემულია“.
+              სეზონის დასრულებისას Top 3 ავტომატურად იღებს ამ პრიზებს (ცარიელი ადგილი პრიზს არ გასცემს) და უხსნის ყუთს User Hub-ში. პრიზი ხელით გადაეცით და მონიშნეთ
+              „გადაცემულია“.
             </p>
             <div className="rw-prizes">
               {[1, 2, 3].map((place) => {
@@ -373,9 +387,9 @@ export default function AdminRewardsPage() {
           </section>
 
           <section className="rw-section">
-            <h2>ამ კვირის Top 10</h2>
+            <h2>ამ სეზონის Top 10</h2>
             {data.leaderboard.length === 0 ? (
-              <p className="note">ამ კვირაში XP ჯერ არავის აქვს.</p>
+              <p className="note">ამ სეზონში XP ჯერ არავის აქვს.</p>
             ) : (
               <ol className="rw-board">
                 {data.leaderboard.map((r) => (
@@ -389,7 +403,7 @@ export default function AdminRewardsPage() {
 
           <section className="rw-section" id="winners">
             <h2>გამარჯვებულები</h2>
-            <p className="note">ავტომატურად ფიქსირდება ყოველ საათში დასრულებული კვირისთვის.</p>
+            <p className="note">ავტომატურად ფიქსირდება ყოველ საათში დასრულებული სეზონისთვის.</p>
             <div className="admin-row-actions rw-actions">
               <button
                 type="button"
@@ -397,12 +411,12 @@ export default function AdminRewardsPage() {
                 disabled={busy}
                 onClick={() =>
                   void run('ვერ შესრულდა.', async () => {
-                    const r = await api.adminFinalizeRewardWeek(lastWeekStart())
-                    setNote(r.created ? `დაფიქსირდა ${r.created} გამარჯვებული ✓` : 'გასული კვირა უკვე დაფიქსირებულია ან XP არავის აქვს.')
+                    const r = await api.adminFinalizeRewardPeriods()
+                    setNote(r.created ? `დაფიქსირდა ${r.created} გამარჯვებული ✓` : 'დასრულებული სეზონი უკვე დაფიქსირებულია ან XP არავის აქვს.')
                   })
                 }
               >
-                გასული კვირის დაფიქსირება ახლავე
+                დასრულებული სეზონის დაფიქსირება ახლავე
               </button>
             </div>
             {data.winners.length === 0 ? (
@@ -418,7 +432,7 @@ export default function AdminRewardsPage() {
                       </a>
                     </strong>
                     <span className="note" style={{ margin: 0 }}>
-                      {kaDayMonth(new Date(`${w.weekStart}T12:00:00Z`))}-ის კვირა · {w.xp.toLocaleString('en-US')} XP · {w.prize.title} · {w.openedAt ? 'ყუთი გახსნილია' : 'ყუთი ჯერ არ გაუხსნია'}
+                      {`${kaDayMonth(w.weekStart)} – ${kaDayMonth(w.periodEnd ?? w.weekStart)}`} · {w.xp.toLocaleString('en-US')} XP · {w.prize.title} · {w.openedAt ? 'ყუთი გახსნილია' : 'ყუთი ჯერ არ გაუხსნია'}
                     </span>
                   </div>
                   <div className="admin-row-actions">
